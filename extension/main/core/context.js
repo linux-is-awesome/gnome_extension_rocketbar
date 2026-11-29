@@ -11,7 +11,7 @@ import Modules from '../services/modules.js';
 import LauncherApi from '../../shared/api/launcherApi.js';
 import SessionModes from '../services/sessionModes.js';
 import { NavigationApiClient } from '../../shared/api/navigationApi.js';
-import { SessionMode } from '../../shared/enums/general.js';
+import { SessionMode, Event } from '../../shared/enums/general.js';
 
 export default class Context extends SharedContext {
 
@@ -97,6 +97,7 @@ export default class Context extends SharedContext {
 
     /** @type {boolean} */
     get #isSessionUnlocked() {
+        if (!Context.#instance) return true;
         return Session.currentMode !== SessionMode.Locksreen &&
                !MainLayout.screenShieldGroup?.visible;
     }
@@ -110,6 +111,7 @@ export default class Context extends SharedContext {
         this.#navigationCallback = () => extension.openPreferences();
         if (this.#isSessionUnlocked) this.#initialize();
         else Context.jobs.new(this).destroy(() => this.#initialize());
+        Context.signals.add(this, [MainLayout.uiGroup, Event.Destroy, () => this.destroy()]);
     }
 
     /**
