@@ -4,7 +4,13 @@ set -euo pipefail
 # shellcheck source=../lib/scenario
 source "$(cd "$(dirname "$0")/.." && pwd)/lib/scenario"
 
+CLEANUP_DONE=0
+
 cleanup() {
+    if [[ "$CLEANUP_DONE" -eq 1 ]]; then
+        return 0
+    fi
+    CLEANUP_DONE=1
     trap - INT TERM EXIT
     echo
     echo "== open-apps: cleanup =="
@@ -48,29 +54,30 @@ echo "== open-apps ×$FIXTURE_COUNT =="
 "$STEPS/settle" "$FIXTURE_COUNT" 1
 scenario_expect_counts 1
 
-trap cleanup INT TERM EXIT
+trap cleanup EXIT
 
 echo
-echo "Apps are running. Close all windows (taskbar / title bar)."
-echo "When every instance has 0 windows (or processes exit), cleanup runs."
-echo "Ctrl+C also triggers cleanup."
+echo "Apps are running. Close all windows (taskbar / title bar), or press any key here when done."
 echo
 
+set +e
 while true; do
     if all_instances_idle; then
-        # Brief settle so a quick reopen is not raced; then confirm still idle.
         sleep 0.5
         if all_instances_idle; then
             break
         fi
-    fi
-    if ! any_instance_alive; then
+    elif ! any_instance_alive; then
         break
     fi
-    sleep 0.4
+    if read -r -t 0.4 -n 1 _ 2>/dev/null; then
+        echo
+        break
+    fi
 done
+set -e
 
 cleanup
-trap - INT TERM EXIT
+trap - EXIT
 
 echo "open-apps ×$FIXTURE_COUNT ok"

@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Quit, kill, and uninstall fixture instances (e.g. after open-apps was interrupted).
+set -euo pipefail
+# shellcheck source=../lib/scenario
+source "$(cd "$(dirname "$0")/.." && pwd)/lib/scenario"
+
+echo "== cleanup-fixtures ×$FIXTURE_COUNT =="
+"$STEPS/quit" "$FIXTURE_COUNT" >/dev/null 2>&1 || true
+"$STEPS/kill" "$FIXTURE_COUNT" >/dev/null 2>&1 || true
+"$STEPS/uninstall" "$FIXTURE_COUNT" >/dev/null 2>&1 || true
+echo "cleanup-fixtures ×$FIXTURE_COUNT ok"
