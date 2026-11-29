@@ -1,6 +1,9 @@
 import Context from '../context.js';
 import { Property } from '../../../shared/enums/general.js';
 
+const GOBJECT_UTILS = imports._gi;
+const VIRTUAL_METHOD_PREFIX = 'vfunc_';
+
 class Hook {
 
     /** @type {*} */
@@ -29,6 +32,7 @@ class Hook {
         if (typeof originFunction !== 'function') return;
         this.#target = target;
         this.#originFunction = originFunction;
+        const isVirtualMethod = functionName.startsWith(VIRTUAL_METHOD_PREFIX);
         const beforeClientsCallback = (sender, args) => this.#executeBeforeClients(sender, args);
         const afterClientsCallback = (sender, result, args) => this.#executeAfterClients(sender, result, args);
         this.#target[functionName] = function (...args) {
@@ -40,6 +44,7 @@ class Hook {
             return typeof afterResult !== 'undefined' ? afterResult : result;
         };
         Object.defineProperty(this.#target[functionName], Property.Name, { value: functionName });
+        if (isVirtualMethod) this.#overrideVirtualMethod(this.#target[functionName]);
     }
 
     /**
@@ -69,9 +74,22 @@ class Hook {
         this.#beforeClients = null;
         this.#afterClients = null;
         if (!this.#target || !this.#originFunction) return;
-        this.#target[this.#originFunction.name] = this.#originFunction;
+        const functionName = this.#originFunction.name;
+        const isVirtualMethod = functionName.startsWith(VIRTUAL_METHOD_PREFIX);
+        this.#target[functionName] = this.#originFunction;
+        if (isVirtualMethod) this.#overrideVirtualMethod(this.#originFunction);
         this.#target = null;
         this.#originFunction = null;
+    }
+
+    /**
+     * @param {Function} method
+     */
+    #overrideVirtualMethod(method) {
+        const prototype = this.#target?.[GOBJECT_UTILS.gobject_prototype_symbol];
+        if (!prototype) return;
+        const functionName = method.name.slice(VIRTUAL_METHOD_PREFIX.length);
+        prototype[GOBJECT_UTILS.hook_up_vfunc_symbol](functionName, method);
     }
 
     /**
@@ -155,6 +173,10 @@ export default class Hooks {
         if (typeof functionName !== 'string' ||
             typeof target[functionName] !== 'function') {
             Context.logError(`${this.constructor.name} failed to override method ${functionName}.`);
+            return this;
+        }
+        if (functionName.startsWith(VIRTUAL_METHOD_PREFIX) && !target?.[GOBJECT_UTILS.gobject_prototype_symbol]) {
+            Context.logError(`${this.constructor.name} failed to override virtual method ${functionName}.`);
             return this;
         }
         const hooks = this.#hooks.get(target) ?? new Map();

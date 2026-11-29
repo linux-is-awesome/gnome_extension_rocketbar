@@ -7,6 +7,12 @@ import { DesktopAppInfo } from 'gi://Gio';
 
 declare global {
     var global: Shell.Global
+    var imports: {
+        _gi: {
+            gobject_prototype_symbol: symbol
+            hook_up_vfunc_symbol: symbol
+        }
+    }
 }
 
 declare module 'gi://GObject' {
