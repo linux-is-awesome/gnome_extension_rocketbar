@@ -36,6 +36,12 @@ const POSITION_OPTIONS = [
     Alignment.Bottom
 ];
 
+const SPREAD_OPTIONS = [
+    Alignment.Center,
+    Alignment.Right,
+    Alignment.Left
+];
+
 const ALIGNMENT_OPTIONS = [
     Alignment.Left,
     Alignment.Center,
@@ -154,6 +160,9 @@ export default class extends SettingsPage {
                 break;
             case ConfigField.position:
                 this.setOption(settingsKey, value, POSITION_OPTIONS);
+                break;
+            case ConfigField.spread:
+                this.setOption(settingsKey, value, SPREAD_OPTIONS);
                 break;
             case ConfigField.height:
                 this.setNumber(settingsKey, value);

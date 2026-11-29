@@ -14,6 +14,7 @@ export const ConfigKey = {
 export const ConfigField = {
     [ConfigKey.Items]: SettingsKey.Items,
     position: SettingsKey.Position,
+    spread: SettingsKey.Spread,
     heightAdjustment: SettingsKey.HeightAdjustment,
     height: SettingsKey.Height,
     transparency: SettingsKey.Transparency,

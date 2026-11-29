@@ -12,6 +12,7 @@ import { ConfigOptions, ConfigKey, ConfigField } from '../../shared/enums/panel.
 const CLICK_GESTURE_DEFAULT_BUTTON = 0;
 const STYLE_CLASS = 'rocketbar__panel';
 const DEFAULT_POSITION = Alignment.Top;
+const DEFAULT_SPREAD = Alignment.Center;
 const DEFAULT_HEIGHT = -1;
 
 /**
@@ -37,6 +38,9 @@ export default class Panel extends Component {
     /** @type {Alignment} */
     #position = DEFAULT_POSITION;
 
+    /** @type {Alignment} */
+    #spread = DEFAULT_SPREAD;
+
     /** @type {number} */
     #height = DEFAULT_HEIGHT;
 
@@ -61,6 +65,7 @@ export default class Panel extends Component {
     }
 
     #initialize() {
+        this.#setSpread();
         this.#setHeight();
         this.#setPosition();
         this.#toggleTransparency();
@@ -80,6 +85,7 @@ export default class Panel extends Component {
         this.#moduleManager?.destroy();
         this.#pressHandler?.destroy();
         this.#transparencyManager?.destroy();
+        this.#setSpread(DEFAULT_SPREAD);
         this.#setHeight(true);
         this.#setPosition(DEFAULT_POSITION);
         this.#transparencyManager = null;
@@ -120,7 +126,30 @@ export default class Panel extends Component {
             case ConfigField.dynamicTransparency:
                 this.#toggleTransparency();
                 break;
+            case ConfigField.spread:
+                this.#setSpread();
+                break;
         }
+    }
+
+    /**
+     * @param {Alignment} [mode]
+     */
+    #setSpread(mode = this.#config?.spread) {
+        if (!mode || mode === this.#spread) return;
+        switch (mode) {
+            case DEFAULT_SPREAD:
+                Context.hooks.remove(this, MainPanel);
+                break;
+            case Alignment.Left:
+            case Alignment.Right:
+                Context.hooks.add(this, MainPanel, MainPanel.vfunc_allocate,
+                    (_, allocationBox) => this.#handleAllocate(allocationBox), true);
+                break;
+            default: return;
+        }
+        this.#spread = mode;
+        MainPanel.queue_relayout();
     }
 
     /**
@@ -130,11 +159,11 @@ export default class Panel extends Component {
         if (!position || position === this.#position) return;
         const { desktop, signals, hooks } = Context;
         switch (position) {
-            case Alignment.Top:
+            case DEFAULT_POSITION:
                 Overview._overview?.controls?.dash?.set_style(null);
                 desktop.removeStyleClass(`${STYLE_CLASS}-${Alignment.Bottom}`);
                 signals.remove(this, this.actor);
-                hooks.removeAll(this);
+                hooks.remove(this, MainLayout);
                 break;
             case Alignment.Bottom:
                 if (typeof MainLayout._updateBoxes !== 'function') return;
@@ -151,8 +180,8 @@ export default class Panel extends Component {
                 break;
             default: return;
         }
-        MainLayout._updateBoxes();
         this.#position = position;
+        MainLayout._updateBoxes();
     }
 
     /**
@@ -177,6 +206,54 @@ export default class Panel extends Component {
         }
         this.#transparencyManager ??= new TransparencyManager(this, dynamicTransparency);
         this.#transparencyManager.isDynamic = dynamicTransparency;
+    }
+
+    /**
+     * @param {Clutter.ActorBox} allocationBox
+     * @returns {boolean|undefined}
+     */
+    #handleAllocate(allocationBox) {
+        if (this.#spread === DEFAULT_SPREAD) return;
+        const actor = this.actor;
+        actor.set_allocation(allocationBox);
+        const { _leftBox, _centerBox, _rightBox } = actor;
+        if (!_leftBox || !_centerBox || !_rightBox) return;
+        const isRtl = actor.get_text_direction() === Clutter.TextDirection.RTL;
+        const { x1, x2, y1, y2 } = allocationBox;
+        const width = x2 - x1;
+        const height = y2 - y1;
+        const [, centerWidth] = _centerBox.get_preferred_width(-1);
+        let [, leftWidth] = _leftBox.get_preferred_width(-1);
+        let [, rightWidth] = _rightBox.get_preferred_width(-1);
+        let centerX1 = 0;
+        switch (this.#spread) {
+            case Alignment.Right:
+                rightWidth = Math.min(rightWidth, Math.max(0, width));
+                centerX1 = Math.max(0, width - rightWidth - centerWidth);
+                leftWidth = centerX1;
+                centerX1 = isRtl ? rightWidth : centerX1;
+                break;
+            case Alignment.Left:
+                leftWidth = Math.min(leftWidth, Math.max(0, width));
+                rightWidth = Math.max(0, width - leftWidth - centerWidth);
+                centerX1 = isRtl ? rightWidth : leftWidth;
+                break;
+            default: return;
+        }
+        allocationBox.y1 = 0;
+        allocationBox.y2 = height;
+        allocationBox.x1 = isRtl ? Math.max(width - leftWidth, 0) : 0;
+        allocationBox.x2 = isRtl ? width : leftWidth;
+        _leftBox.x_align = Clutter.ActorAlign.START;
+        _leftBox.allocate(allocationBox);
+        allocationBox.x1 = centerX1;
+        allocationBox.x2 = centerX1 + centerWidth;
+        _centerBox.allocate(allocationBox);
+        allocationBox.x1 = isRtl ? 0 : width - rightWidth;
+        allocationBox.x2 = isRtl ? rightWidth : width;
+        _rightBox.x_align = isRtl ? Clutter.ActorAlign.START : Clutter.ActorAlign.END;
+        _rightBox.allocate(allocationBox);
+        return true;
     }
 
     async #handleItems() {

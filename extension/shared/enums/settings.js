@@ -18,6 +18,7 @@ export const SettingsKey = {
     SessionModeLockscreen: 'session-mode-lockscreen',
     Items: 'items',
     Position: 'position',
+    Spread: 'spread',
     HeightAdjustment: 'height-adjustment',
     Height: 'height',
     Transparency: 'transparency',

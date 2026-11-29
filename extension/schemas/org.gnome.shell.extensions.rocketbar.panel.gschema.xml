@@ -14,6 +14,9 @@
         <key type="s" name="position">
             <default>'top'</default>
         </key>
+        <key type="s" name="spread">
+            <default>'center'</default>
+        </key>
         <key type="b" name="height-adjustment">
             <default>false</default>
         </key>

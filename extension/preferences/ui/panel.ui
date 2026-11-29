@@ -43,6 +43,12 @@
                 <property name="title" translatable="yes">Layout</property>
                 <property name="sensitive">false</property>
                 <child>
+                    <object class="AdwComboRow" id="spread">
+                        <property name="title" translatable="yes">Spread (LS)</property>
+                        <property name="model">spread-options</property>
+                    </object>
+                </child>
+                <child>
                     <object class="AdwExpanderRow" id="height-adjustment">
                         <property name="title" translatable="yes">Height Adjustment (LS)</property>
                         <property name="show-enable-switch">true</property>
@@ -160,6 +166,13 @@
             <item translatable="yes">Left</item>
             <item translatable="yes">Center</item>
             <item translatable="yes">Right</item>
+        </items>
+    </object>
+    <object class="GtkStringList" id="spread-options">
+        <items>
+            <item translatable="yes">Default</item>
+            <item translatable="yes">Extend Left</item>
+            <item translatable="yes">Extend Right</item>
         </items>
     </object>
 </interface>
