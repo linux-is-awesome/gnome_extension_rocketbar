@@ -71,6 +71,7 @@ export default class extends SettingsPage {
                 this.getComboRow(ConfigField.preferredMonitor).set_sensitive(value);
             case ConfigField.favorites:
             case ConfigField.enableSeparator:
+            case ConfigField.reversed:
             case ConfigField.isolateWorkspaces:
             case ConfigField.showAllWindows:
             case ConfigField.windowRoutingWatchdog:

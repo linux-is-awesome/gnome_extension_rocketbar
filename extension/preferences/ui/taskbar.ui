@@ -61,6 +61,12 @@
                             <object class="AdwPreferencesGroup">
                                 <property name="title" translatable="yes">Layout</property>
                                 <child>
+                                    <object class="AdwSwitchRow" id="reversed">
+                                        <property name="title" translatable="yes">Reversed</property>
+                                        <property name="subtitle" translatable="yes">Arrange the taskbar in the opposite direction</property>
+                                    </object>
+                                </child>
+                                <child>
                                     <object class="AdwSpinRow" id="max-length">
                                         <property name="title" translatable="yes">Max Length (% of Monitor)</property>
                                         <property name="subtitle" translatable="yes">Limit the taskbar length to a percentage of the monitor size</property>

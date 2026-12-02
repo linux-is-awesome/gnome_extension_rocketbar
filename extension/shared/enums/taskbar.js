@@ -22,6 +22,7 @@ export const ConfigKey = {
 /** @enum {string} */
 export const ConfigField = {
     enableSeparator: SettingsKey.Separator,
+    reversed: SettingsKey.Reversed,
     maxLength: SettingsKey.MaxLength,
     isolateWorkspaces: SettingsKey.IsolateWorkspaces
 };

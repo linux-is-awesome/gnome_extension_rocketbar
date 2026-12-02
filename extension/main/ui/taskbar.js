@@ -92,6 +92,18 @@ class TaskbarAllocation {
         this.update();
     }
 
+    /** @param {boolean} value */
+    set isReversed(value) {
+        if (!this.actor) return;
+        const textDirection = value ? Clutter.TextDirection.RTL : Clutter.TextDirection.LTR;
+        this.actor.set_text_direction(textDirection);
+    }
+
+    /** @type {boolean} */
+    get isReversed() {
+        return this.actor?.get_text_direction() === Clutter.TextDirection.RTL;
+    }
+
     /**
      * @param {Taskbar} taskbar
      */
@@ -324,6 +336,9 @@ export default class Taskbar extends ScrollView {
      */
     #handleConfig(settingsKey) {
         switch (settingsKey) {
+            case ConfigField.reversed:
+                this.#rerender();
+                break;
             case ConfigField.enableSeparator:
                 this.#rerender();
                 break;
@@ -408,7 +423,8 @@ export default class Taskbar extends ScrollView {
                 if (this.#separatorPosition < 0) competitors.push(this.#separator);
                 else competitors.splice(this.#separatorPosition, 0, this.#separator);
             }
-            this.#dndHandler = new DragAndDropHandler(this, competitors, () => this.#handleDragEnd());
+            this.#dndHandler = new DragAndDropHandler(this, competitors,
+                () => this.#handleDragEnd(), this.#allocation.isReversed);
         }
         const dragParams = { target, ...params };
         const competitor = this.#dndHandler.handleDrag(dragParams);
@@ -494,6 +510,7 @@ export default class Taskbar extends ScrollView {
         this.#isRerendering = true;
         this.#dndHandler?.abort();
         this.#allocation.isWorkspaceChanged = this.#service.isWorkspaceChanged;
+        this.#allocation.isReversed = !!this.#config?.reversed;
         const favoriteApps = this.#service.favorites?.apps;
         const runningApps = this.#getRunningApps();
         const apps = favoriteApps && runningApps ? new Set([...favoriteApps, ...runningApps]) :

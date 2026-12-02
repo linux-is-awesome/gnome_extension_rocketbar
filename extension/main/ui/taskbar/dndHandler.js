@@ -20,7 +20,7 @@ import { Event, Delay, PseudoClass } from '../../../shared/enums/general.js';
  */
 const DropCompetitor = (competitor, offset) => {
     const rect = competitor.rect ?? new Mtk.Rectangle();
-    rect.x = offset;
+    rect.x = offset < 0 ? Math.abs(offset) - rect.width : offset;
     return { competitor, rect };
 };
 
@@ -144,7 +144,9 @@ export class DragAndDropHandler {
     get #parentRect() {
         const rect = this.#parent?.rect;
         if (!this.#parent || !rect) return new Mtk.Rectangle();
-        const [x, y] = this.#parent.actor.get_transformed_position();
+        const parentActor = this.#parent.actor;
+        const [x, y] = parentActor.get_transformed_position();
+        [rect.width, rect.height] = parentActor.get_transformed_size();
         [rect.x, rect.y] = [rect.x - x, rect.y - y];
         return rect;
     }
@@ -165,15 +167,17 @@ export class DragAndDropHandler {
      * @param {Component} parent
      * @param {Component[]} competitors
      * @param {() => void} destroyCallback
+     * @param {boolean} [isReversed]
      */
-    constructor(parent, competitors, destroyCallback) {
+    constructor(parent, competitors, destroyCallback, isReversed = false) {
         if (!parent || !competitors || !this.#slots) return;
         this.#parent = parent;
         this.#destroyCallback = destroyCallback;
         let slot = null;
         for (const competitor of competitors) {
             if (!competitor.isValid) continue;
-            const offset = slot ? slot.rect.x + slot.rect.width : 0;
+            const offset = slot ? isReversed ? -slot.rect.x : slot.rect.x + slot.rect.width :
+                                  isReversed ? -this.#parentRect.width : 0;
             slot = DropCompetitor(competitor, offset);
             this.#slots.push(slot);
         }
@@ -203,11 +207,16 @@ export class DragAndDropHandler {
         if (!params || !this.#slots || !this.#parent) return null;
         const { target, actor } = params;
         this.#watchDragTarget(target, actor);
-        const x = this.#parentRect.x + params.x;
+        const parentRect = this.#parentRect;
+        const x = parentRect.x + params.x;
         const slots = [];
-        for (let i = 0, l = this.#slots.length; i < l; ++i) {
-            if (!this.#slots[i].competitor?.isValid) continue;
-            slots.push(this.#slots[i]);
+        const firstSlotRect = this.#slots.length ? this.#slots[0].rect : null;
+        const parentOffset = firstSlotRect && firstSlotRect.x !== 0 ?
+                             parentRect.width - (firstSlotRect.x + firstSlotRect.width) : 0;
+        for (const slot of this.#slots) {
+            if (!slot.competitor?.isValid) continue;
+            slots.push(slot);
+            slot.rect.x += parentOffset;
         }
         this.#slots = slots;
         let slotRect = null;

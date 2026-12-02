@@ -29,6 +29,7 @@ export const SettingsKey = {
     IsolateWorkspaces: 'isolate-workspaces',
     ShowAllWindows: 'show-all-windows',
     Separator: 'separator',
+    Reversed: 'reversed',
     MaxLength: 'max-length',
     WindowRouting: 'window-routing',
     WindowRoutnigWatchdog: 'window-routing-watchdog',
