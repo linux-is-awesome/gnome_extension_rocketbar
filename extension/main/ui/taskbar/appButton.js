@@ -73,6 +73,7 @@ export class AppButton extends RuntimeButton {
         [ButtonEvent.Press]: instance => instance.#press(),
         [ButtonEvent.LongPress]: (instance, data) => instance.#longPress(data?.params),
         [ButtonEvent.Click]: (instance, data) => instance.#click(data?.params),
+        [ButtonEvent.KeyClick]: (instance, data) => instance.#keyClick(data?.params),
         [ButtonEvent.RequestMenu]: instance => new Menu(instance),
         [ButtonEvent.RequestTooltip]: instance => new Tooltip(instance),
         [AppButtonEvent.Motion]: instance => instance.#rerenderTooltip(),
@@ -534,6 +535,7 @@ export class AppButton extends RuntimeButton {
         this.isActive = this.#isRunning ? this.#service.hasFocus : false;
         this.#windows.hasFocus = this.#isActive;
         this.#rerenderTooltip();
+        this.#rerenderMenu();
     }
 
     #handleRunningApp() {
@@ -700,6 +702,26 @@ export class AppButton extends RuntimeButton {
         else if (this.#isRunning && isPrimaryAction) this.#windows.cycle(this.#config.enableMinimizeAction);
         else this.activate(isPrimaryAction ? null : ActivationBehavior.Default);
         return true;
+    }
+
+    /**
+     * @param {{event: Clutter.Event, key: number}} [params]
+     * @returns {boolean}
+     */
+    #keyClick(params) {
+        if (!this.#service || !this.#windows || !this.isFadeInDone) return false;
+        const { isCtrlPressed } = this.#getClickDetails(params);
+        switch (params?.key) {
+            case Clutter.KEY_q:
+                if (!isCtrlPressed) return false;
+            case Clutter.KEY_Delete:
+            case Clutter.KEY_KP_Delete:
+                if (!this.#windows.size) return false;
+                if (isCtrlPressed) this.#windows.close(true);
+                else this.#windows.close();
+                return true;
+        }
+        return false;
     }
 
     /**

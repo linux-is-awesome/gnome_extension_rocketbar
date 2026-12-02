@@ -31,6 +31,7 @@ export const Event = {
     IconThemeChanged: 'notify::gtk-icon-theme',
     InstalledChanged: 'installed-changed',
     KeyPress: 'key-press-event',
+    KeyRelease: 'key-release-event',
     KeymapChanged: 'keymap-changed',
     Leave: 'leave-event',
     Mapped: 'notify::mapped',

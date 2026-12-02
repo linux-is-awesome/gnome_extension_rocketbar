@@ -79,6 +79,7 @@ export const ButtonEvent = {
     Press: 'button::press',
     Hover: 'button::hover',
     LongPress: 'button::long-press',
+    KeyClick: 'button::key-click',
     Focus: 'button::focus',
     RequestMenu: 'button::request-menu',
     RequestTooltip: 'button::request-tooltip'
@@ -191,6 +192,9 @@ export class Button extends Component {
 
     /** @type {Tooltip?} */
     #tooltip = null;
+
+    /** @type {number?} */
+    #pressedKey = null;
 
     /** @type {ActorPressHandler?} */
     #pressHandler = new ActorPressHandler(event => this.#longPress(event), this.actor);
@@ -357,6 +361,8 @@ export class Button extends Component {
         this.connect(Event.Clicked, () => this.#click());
         this.connect(Event.FocusIn, () => this.#focus());
         this.connect(Event.FocusOut, () => this.#focus());
+        this.connect(Event.KeyPress, (_, event) => this.#keyPress(event));
+        this.connect(Event.KeyRelease, (_, event) => this.#keyRelease(event));
         if (display) this.#setDisplay(display, name);
     }
 
@@ -481,6 +487,7 @@ export class Button extends Component {
 
     #press() {
         if (!this.isValid) return;
+        this.#pressedKey = null;
         this.#tooltip?.hide(true);
         const actor = this.actor;
         if (!actor.pressed) {
@@ -508,6 +515,31 @@ export class Button extends Component {
         this.menu?.toggle();
     }
 
+    /**
+     * @param {Clutter.Event} event
+     * @returns {boolean}
+     */
+    #keyPress(event) {
+        if (!this.isValid || !this.#hasFocus || !event) return Clutter.EVENT_PROPAGATE;
+        if (event.get_flags() & Clutter.EventFlags.FLAG_REPEATED) return Clutter.EVENT_PROPAGATE;
+        this.#pressedKey = event.get_key_symbol();
+        return Clutter.EVENT_PROPAGATE;
+    }
+
+    /**
+     * @param {Clutter.Event} event
+     * @returns {boolean}
+     */
+    #keyRelease(event) {
+        if (!this.isValid || !event) return Clutter.EVENT_PROPAGATE;
+        const pressedKey = this.#pressedKey;
+        const key = event.get_key_symbol();
+        this.#pressedKey = null;
+        if (!this.#hasFocus || pressedKey !== key) return Clutter.EVENT_PROPAGATE;
+        if (super.notifySelf(ButtonEvent.KeyClick, { event, key })) return Clutter.EVENT_STOP;
+        return Clutter.EVENT_PROPAGATE;
+    }
+
     #focus() {
         if (!this.isValid) return;
         const hasKeyFocus = this.actor.has_key_focus();
@@ -517,6 +549,7 @@ export class Button extends Component {
         if (hasKeyFocus && !isMenuOpen && !isTooltipShown) this.tooltip?.show();
         else if (!hasKeyFocus || isMenuOpen) this.#tooltip?.hide();
         if (this.#hasFocus === hasFocus) return;
+        this.#pressedKey = null;
         this.#hasFocus = hasFocus;
         if (hasFocus) this.#display?.add_style_pseudo_class(PseudoClass.Focus);
         else this.#display?.remove_style_pseudo_class(PseudoClass.Focus);
