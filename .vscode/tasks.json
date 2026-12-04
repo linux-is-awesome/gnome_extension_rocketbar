@@ -114,7 +114,7 @@
         {
             "label": "debug-extension",
             "type": "shell",
-            "command": "nohup ./scripts/debug new-window >/dev/null 2>&1",
+            "command": "nohup ./scripts/debug --new-window --apply-filter >/dev/null 2>&1",
             "group": "test",
             "presentation": {
                 "reveal": "silent",
@@ -126,7 +126,7 @@
         {
             "label": "debug-preferences",
             "type": "shell",
-            "command": "nohup ./scripts/debug-preferences new-window >/dev/null 2>&1",
+            "command": "nohup ./scripts/debug --preferences --new-window >/dev/null 2>&1",
             "group": "test",
             "presentation": {
                 "reveal": "silent",

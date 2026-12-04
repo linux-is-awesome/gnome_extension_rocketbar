@@ -1,8 +1,85 @@
 #!/bin/sh
 
-if [ "$1" = "new-window" ]; then
-    xdg-terminal-exec -- journalctl -f -o cat /usr/bin/gnome-shell -n 50
+FILTER='Can'\''t update stage views actor unnamed [ClutterActor] is on because it needs an allocation.'
+
+COLOR_RESET=$(printf '\033[0m')
+COLOR_ERROR=$(printf '\033[1;31m')
+COLOR_WARNING=$(printf '\033[1;33m')
+COLOR_DIM=$(printf '\033[2m')
+COLOR_NORMAL=''
+
+target=extensions
+apply_filter=0
+new_window=0
+
+usage() {
+    echo "Usage: $0 [--extensions | --preferences] [--apply-filter] [--new-window]" >&2
+    exit 1
+}
+
+while [ $# -gt 0 ]; do
+    case $1 in
+        --extensions)
+            target=extensions
+            shift
+            ;;
+        --preferences)
+            target=preferences
+            shift
+            ;;
+        --apply-filter)
+            apply_filter=1
+            shift
+            ;;
+        --new-window)
+            new_window=1
+            shift
+            ;;
+        -h|--help)
+            usage
+            ;;
+        *)
+            echo "$0: unknown option: $1" >&2
+            usage
+            ;;
+    esac
+done
+
+if [ "$target" = preferences ]; then
+    TITLE='Debug Extension Preferences'
+    UNIT=/usr/bin/gjs
+else
+    TITLE='Debug Gnome Shell Extensions'
+    UNIT=/usr/bin/gnome-shell
+fi
+
+if [ "$new_window" = 1 ]; then
+    child_args=
+    [ "$target" = preferences ] && child_args="$child_args --preferences"
+    [ "$apply_filter" = 1 ] && child_args="$child_args --apply-filter"
+    xdg-terminal-exec --title="$TITLE" -- "$0" $child_args
     exit 0
 fi
 
-journalctl -f -o cat /usr/bin/gnome-shell -n 50
+if ! command -v jq >/dev/null 2>&1; then
+    echo "$0: jq is required for timestamps and colors." >&2
+    exit 1
+fi
+
+printf '\033]0;%s\007' "$TITLE"
+journalctl -f -o json "$UNIT" -n 100 \
+    | stdbuf -oL jq -r --arg filter "$FILTER" --argjson apply_filter "$apply_filter" \
+        --arg color_reset "$COLOR_RESET" \
+        --arg color_error "$COLOR_ERROR" \
+        --arg color_warning "$COLOR_WARNING" \
+        --arg color_dim "$COLOR_DIM" \
+        --arg color_normal "$COLOR_NORMAL" '
+        select(if $apply_filter == 1 then .MESSAGE != $filter else true end)
+        | (.PRIORITY | tonumber) as $p
+        | (.__REALTIME_TIMESTAMP | tonumber / 1000000 | strftime("%H:%M:%S")) as $ts
+        | (if $p <= 3 then $color_error
+           elif $p == 4 then $color_warning
+           elif $p >= 7 then $color_dim
+           else $color_normal end) as $c
+        | "\($c)\($ts) \(.MESSAGE)\($color_reset)"
+    '

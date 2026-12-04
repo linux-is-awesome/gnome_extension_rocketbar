@@ -1,8 +1,0 @@
-#!/bin/sh
-
-if [ "$1" = "new-window" ]; then
-    xdg-terminal-exec -- journalctl -f -o cat /usr/bin/gjs
-    exit 0
-fi
-
-journalctl -f -o cat /usr/bin/gjs
