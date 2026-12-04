@@ -81,7 +81,8 @@ export class AppButton extends RuntimeButton {
         [TaskbarEvent.Focus]: instance => instance.#handleAppFocus(),
         [TaskbarEvent.Change]: instance => instance.#handleAppState(),
         [TaskbarEvent.Minimize]: instance => instance.#appIcon?.animate(AppIconAnimation.Deactivate),
-        [TaskbarEvent.Unminimize]: instance => instance.#appIcon?.animate(AppIconAnimation.Activate)
+        [TaskbarEvent.Unminimize]: instance => instance.#appIcon?.animate(AppIconAnimation.Activate),
+        [TaskbarEvent.WindowIconGeometry]: instance => instance.#appIcon?.isValid ? [[true, instance.#appIcon.rect]] : undefined
     };
 
     static {

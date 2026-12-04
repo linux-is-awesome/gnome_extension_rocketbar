@@ -25,13 +25,15 @@ import { ServiceConfigField as ConfigField,
          NotificationsBehavior } from '../../shared/enums/taskbar.js';
 
 const MAX_FINISH_ROUTING_ATTEMPTS = 20;
+const WINDOW_GET_ICON_GEOMETRY_FUNCTION_NAME = 'get_icon_geometry';
 
 /** @enum {string} */
 export const TaskbarEvent = {
     Change: 'taskbar::change',
     Focus: 'taskbar::focus',
     Minimize: 'taskbar::minimize',
-    Unminimize: 'taskbar::unminimize'
+    Unminimize: 'taskbar::unminimize',
+    WindowIconGeometry: 'taskbar::window-icon-geometry'
 };
 
 class TaskbarService {
@@ -459,6 +461,8 @@ class TaskbarService {
         const appWindows = this.#apps.get(app);
         if (!appWindows) this.#apps.set(app, new Set([window]));
         else appWindows.add(window);
+        Context.hooks.add(this, window, WINDOW_GET_ICON_GEOMETRY_FUNCTION_NAME, () =>
+        this.tracker?.routeAppEvent(app, TaskbarEvent.WindowIconGeometry), true);
     }
 
     /**
@@ -486,6 +490,7 @@ class TaskbarService {
     #removeWindowInfo(window) {
         if (!this.#windows) return;
         this.#windows.delete(window);
+        Context.hooks.remove(this, window);
         if (this.#focusedWindowInfo?.window !== window) return;
         this.#focusedWindowInfo = null;
     }
@@ -645,7 +650,7 @@ export class TaskbarClient {
     }
 
     /**
-     * @param {(event: TaskbarEvent) => void} callback
+     * @param {(event: TaskbarEvent) => *} callback
      * @param {Shell.App?} [app]
      */
     constructor(callback, app) {

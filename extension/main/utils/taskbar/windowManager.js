@@ -184,10 +184,6 @@ export class WindowManager {
 
     update() {
         this.#windows = this.#service?.windows ?? null;
-        if (!this.#windows || !this.#anchor) return;
-        for (const window of this.#windows) {
-            window.get_icon_geometry = () => this.#getWindowIconGeometry(window);
-        }
     }
 
     /**
@@ -296,17 +292,6 @@ export class WindowManager {
     #raiseWindow(window) {
         if (window.minimized) window.unminimize();
         window.raise_and_make_recent_on_workspace(window.get_workspace());
-    }
-
-    /**
-     * @param {Meta.Window} window
-     * @returns {[success: boolean, geometry: ?Mtk.Rectangle]}
-     */
-    #getWindowIconGeometry(window) {
-        if (!window) return [false, null];
-        if (this.#anchor?.isValid) return [true, this.#anchor.rect];
-        window.get_icon_geometry = window.constructor.prototype.get_icon_geometry;
-        return window.get_icon_geometry();
     }
 
 }

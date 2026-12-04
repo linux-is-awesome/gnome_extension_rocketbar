@@ -16,7 +16,7 @@ export default class ChangeTracker {
     /** @type {boolean} */
     #hasChangedApps = false;
 
-    /** @type {Map<TaskbarClient, (event: TaskbarEvent) => void>?} */
+    /** @type {Map<TaskbarClient, (event: TaskbarEvent) => *>?} */
     #clients = new Map();
 
     /** @type {Map<Shell.App, Set<TaskbarClient>>?} */
@@ -75,7 +75,7 @@ export default class ChangeTracker {
 
     /**
      * @param {TaskbarClient} client
-     * @param {(event: TaskbarEvent) => void} callback
+     * @param {(event: TaskbarEvent) => *} callback
      */
     addClient(client, callback) {
         if (!this.#appClients || !this.#clients) return;
@@ -147,6 +147,7 @@ export default class ChangeTracker {
     /**
      * @param {Shell.App} app
      * @param {TaskbarEvent} event
+     * @returns {*}
      */
     routeAppEvent(app, event) {
         if (!app || !event || !this.#appClients) return;
@@ -154,7 +155,7 @@ export default class ChangeTracker {
         if (!clients) return;
         const trackedClients = new Set([...clients]);
         const trackedApps = new Map([[app, event]]);
-        this.#notifyClients(trackedClients, trackedApps, false);
+        return this.#notifyClients(trackedClients, trackedApps, false);
     }
 
     /**
@@ -169,17 +170,27 @@ export default class ChangeTracker {
      * @param {Set<TaskbarClient>?} [clients]
      * @param {WeakMap<Shell.App, TaskbarEvent>?} [apps]
      * @param {boolean} [hasChangedApps]
+     * @returns {*}
      */
-    #notifyClients(clients = this.#trackedClients, apps = this.#trackedApps, hasChangedApps = this.#hasChangedApps) {
-        if (!clients?.size || !this.#callback) return;
+    #notifyClients(
+        clients = this.#trackedClients,
+        apps = this.#trackedApps,
+        hasChangedApps = this.#hasChangedApps
+    ) {
+        let result;
+        if (!clients?.size || !this.#callback) return result;
         if (hasChangedApps) this.#callback(hasChangedApps);
         for (const client of clients) {
             const app = client.app ?? null;
             const event = app && apps ? apps.get(app) : TaskbarEvent.Change;
             if (!event) continue;
             const callback = this.#clients?.get(client);
-            if (callback) callback(event);
+            if (typeof callback !== 'function') continue;
+            const callbackResult = callback(event);
+            if (typeof callbackResult === 'undefined') continue;
+            result = callbackResult;
         }
+        return result;
     }
 
     #untrackAll() {
@@ -189,4 +200,5 @@ export default class ChangeTracker {
         if (!this.#callback) return;
         this.#callback(this.#hasChangedApps);
     }
+
 }
