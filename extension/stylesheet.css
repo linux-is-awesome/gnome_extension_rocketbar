@@ -97,6 +97,10 @@
 .popup-menu-item:insensitive {
     color: rgba(255, 255, 255, 0.5);
 }
+.rocketbar__popup-menu
+.popup-menu-item>.icon-button {
+    padding: 2px;
+}
 
 /* date menu */
 

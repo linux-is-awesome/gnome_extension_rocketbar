@@ -13,6 +13,7 @@ export const Label = {
     OtherWorkspaces: _('Other Workspaces'),
     MinimizeAll: _('Minimize All'),
     RaiseAll: _('Raise All'),
+    Close: _('Close'),
     CloseAll: _('Close All'),
     CurrentMonitor: _('This Monitor'),
     MonitorLeft: _('Monitor Left'),
