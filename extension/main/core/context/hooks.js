@@ -199,18 +199,20 @@ export default class Hooks {
 
     /**
      * @param {*} client
-     * @param {*} target
+     * @param {*[]} targets
      * @returns {this}
      */
-    remove(client, target) {
+    remove(client, ...targets) {
         if (!this.#hooks) return this;
-        const hooks = this.#hooks.get(target);
-        if (!hooks) return this;
-        for (const [functionName, hook] of hooks) {
-            hook.removeClient(client);
-            if (!hook.isValid) hooks.delete(functionName);
+        for (const target of targets) {
+            const hooks = this.#hooks.get(target);
+            if (!hooks) continue;
+            for (const [functionName, hook] of hooks) {
+                hook.removeClient(client);
+                if (!hook.isValid) hooks.delete(functionName);
+            }
+            if (!hooks.size) this.#hooks.delete(target);
         }
-        if (!hooks.size) this.#hooks.delete(target);
         return this;
     }
 
