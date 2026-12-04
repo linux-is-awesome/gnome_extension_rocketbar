@@ -39,6 +39,10 @@ class SignalTracker {
         return this;
     }
 
+    removeAll() {
+        this.#signals?.removeAll(this);
+    }
+
     destroy() {
         this.#signals?.removeAll(this);
         this.#signals = null;
