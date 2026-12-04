@@ -11,6 +11,20 @@ import { Overview } from '../../core/shell.js';
 import Context from '../../core/context.js';
 import { Delay } from '../../../shared/enums/general.js';
 
+/**
+ * @param {string?} [title]
+ * @param {string?} [appName]
+ * @returns {string?}
+ */
+const WindowTitle = (title = null, appName) => {
+    if (!title || !appName) return title || appName || null;
+    const endRegExp = new RegExp(` [-—](?=[^-]*$).*${appName}$`);
+    if (endRegExp.test(title)) {
+        return title.replace(endRegExp, '') || title;
+    }
+    return title.replace(new RegExp(`^${appName} - `), '') || title;
+};
+
 class CycleWindowsQueue {
 
     /** @type {Meta.Window[]?} */
@@ -130,6 +144,12 @@ export class WindowManager {
         return windows?.find(window => this.#windows?.has(window)) ?? null;
     }
 
+    /** @type {Meta.Window[]} */
+    get workspaceWindows() {
+        const [_, result] = this.#sortedWindows;
+        return result ?? [];
+    }
+
     /** @type {Set<Meta.Window>?} */
     get list() {
         return this.#windows;
@@ -156,6 +176,7 @@ export class WindowManager {
 
     destroy() {
         this.resetQueue();
+        this.#windows?.clear();
         this.#service = null;
         this.#windows = null;
         this.#anchor = null;
@@ -170,21 +191,35 @@ export class WindowManager {
     }
 
     /**
-     * @param {boolean} [closeAll]
+     * @param {Meta.Window} window
      */
-    close(closeAll = false) {
+    activate(window) {
+        if (!window || !this.#windows?.has(window)) return;
+        FocusedWindow(window);
+    }
+
+    closeAll() {
         const [_, windows] = this.#sortedWindows;
         if (!windows?.length) return;
-        const timestamp = global.get_current_time();
         const size = windows.length;
-        if (!closeAll || size === 1) {
-            const window = windows[0];
-            this.#raiseWindow(window);
-            window.delete(timestamp);
-            return;
-        }
+        if (size === 1) return this.close(windows[0]);
+        const timestamp = global.get_current_time();
         for (let i = size - 1; i >= 0; --i) this.#raiseWindow(windows[i]);
         for (let i = 0; i < size; ++i) windows[i].delete(timestamp + i);
+    }
+
+    /**
+     * @param {Meta.Window} [window]
+     */
+    close(window) {
+        if (window && !this.#windows?.has(window)) return;
+        if (!window) {
+            const [_, windows] = this.#sortedWindows;
+            if (!windows?.length) return;
+            window = windows[0];
+        }
+        this.#raiseWindow(window);
+        window.delete(global.get_current_time());
     }
 
     minimize() {
@@ -230,6 +265,17 @@ export class WindowManager {
     resetQueue() {
         this.#queue?.destroy();
         this.#queue = null;
+    }
+
+    /**
+     * @param {Meta.Window} window
+     * @param {string?} [appName]
+     */
+    getTitle(window, appName = null) {
+        if (!window || !this.#windows?.has(window)) return appName;
+        const windowTitle = window.get_title()?.trim();
+        if (!windowTitle) return appName;
+        return WindowTitle(windowTitle, appName);
     }
 
     /**
