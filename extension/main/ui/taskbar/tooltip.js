@@ -1,17 +1,19 @@
 /**
+ * @typedef {import('gi://Meta').Window} Meta.Window
+ * @typedef {import('../../../shared/core/context/signals.js').Signals.SignalTracker} SignalTracker
  * @typedef {import('./appButton.js').AppButton} AppButton
  * @typedef {import('../../../shared/utils/config.js').Config} Config
  */
 
 import Clutter from 'gi://Clutter';
 import St from 'gi://St';
+import Context from '../../core/context.js';
 import { Component, ComponentEvent } from '../base/component.js';
 import { Animation, AnimationType, AnimationDuration } from '../base/animation.js';
 import { Icon } from '../base/icon.js';
 import { Tooltip as BaseTooltip, TooltipEvent } from '../base/tooltip.js';
 import { SharedConfig } from '../../../shared/utils/config.js';
 import { SoundVolumeIcon, SoundInputIcon, SoundOutputIcon } from '../../utils/soundVolumeIcon.js';
-import { WindowProxy } from '../../utils/taskbar/windowProxy.js';
 import { Event } from '../../../shared/enums/general.js';
 import { TooltipConfigField as ConfigField, ConfigOptions } from '../../../shared/enums/taskbar.js';
 
@@ -349,8 +351,11 @@ export class Tooltip extends BaseTooltip {
     /** @type {AppStatus?} */
     #status = null;
 
-    /** @type {WindowProxy?} */
+    /** @type {Meta.Window?} */
     #activeWindow = null;
+
+    /** @type {SignalTracker?} */
+    #windowSignals = null;
 
     /** @type {SharedConfig} */
     get #configProvider() {
@@ -393,6 +398,8 @@ export class Tooltip extends BaseTooltip {
     }
 
     #destroy() {
+        this.#windowSignals?.destroy();
+        this.#windowSignals = null;
         this.#releaseActiveWindow();
         this.#layout = null;
         this.#appName = null;
@@ -428,21 +435,27 @@ export class Tooltip extends BaseTooltip {
 
     #handleActiveWindow() {
         if (!this.#windowTitle || !this.#appButton || !this.#config) return;
-        const activeWindow = this.#appButton.windows?.activeWindow;
-        const isActiveWindowChanged = !activeWindow || this.#activeWindow?.source !== activeWindow;
+        const windowManager = this.#appButton.windows;
+        const activeWindow = windowManager?.activeWindow;
+        const isActiveWindowChanged = !activeWindow || this.#activeWindow !== activeWindow;
         if (isActiveWindowChanged && this.#activeWindow) this.#releaseActiveWindow();
         if (activeWindow && !this.#activeWindow) {
-            const { shrinkWindowTitles } = this.#config;
-            const appName = shrinkWindowTitles ? this.#appButton.app?.get_name() : null;
-            this.#activeWindow = new WindowProxy(activeWindow, appName);
-            this.#activeWindow.connect(Event.TitleChanged, () => this.rerender(true));
+            this.#activeWindow = activeWindow;
+            this.#windowSignals ??= Context.signals.new();
+            this.#windowSignals.add([activeWindow,
+                Event.Unmanaged, () => this.#windowSignals?.remove(activeWindow),
+                Event.TitleChanged, () => this.rerender(true)]);
         }
-        this.#windowTitle.visible = !!this.#activeWindow;
-        this.#windowTitle.set_text(this.#activeWindow?.title ?? null);
+        const { shrinkWindowTitles } = this.#config;
+        const appName = shrinkWindowTitles ? this.#appButton.app?.get_name() : null;
+        const title = activeWindow ? windowManager?.getTitle(activeWindow, appName) : appName;
+        this.#windowTitle.visible = !!activeWindow;
+        this.#windowTitle.set_text(title ?? null);
     }
 
     #releaseActiveWindow() {
-        this.#activeWindow?.destroy();
+        if (!this.#activeWindow) return;
+        this.#windowSignals?.remove(this.#activeWindow);
         this.#activeWindow = null;
     }
 
@@ -450,7 +463,8 @@ export class Tooltip extends BaseTooltip {
      * @returns {boolean}
      */
     #longPress() {
-        this.#activeWindow?.activate();
+        const windowManager = this.#appButton?.windows;
+        if (this.#activeWindow) windowManager?.activate(this.#activeWindow);
         this.hide(true);
         return true;
     }
