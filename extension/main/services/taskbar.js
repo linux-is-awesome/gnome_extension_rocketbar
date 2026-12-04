@@ -629,7 +629,8 @@ export class TaskbarClient {
         const service = TaskbarClient.#service;
         if (!service) return null;
         if (!this.#app) return service.windows;
-        return service.clientAppWindows?.get(this.#app) ?? null;
+        const appWindows = service.clientAppWindows?.get(this.#app);
+        return appWindows ? new Set(appWindows) : null;
     }
 
     /** @type {boolean} */
