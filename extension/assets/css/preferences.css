@@ -17,6 +17,9 @@
     font-weight: bold;
     opacity: 1;
 }
+row box.suffixes image:disabled {
+    filter: opacity(var(--disabled-opacity));
+}
 @keyframes logo-animation {
     0% {
         box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5),

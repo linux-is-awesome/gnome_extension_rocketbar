@@ -19,6 +19,8 @@ declare module 'gi://GObject' {
 
     interface Object {
 
+        constructor: Function & { $gtype: GType }
+
         connectObject(...args): void
 
         disconnectObject(target): void

@@ -1,4 +1,4 @@
-
+import GObject from 'gi://GObject';
 import Gtk from 'gi://Gtk';
 import Adw from 'gi://Adw';
 import Context from '../../core/context.js';
@@ -201,6 +201,16 @@ export default class PageTemplate {
         const result = this.#template.get_object(id);
         if (result instanceof Gtk.Widget) return result;
         throw new Error(`${id} is not an instane of Gtk.Widget.`);
+    }
+
+    /**
+     * @param {Gtk.Widget} target
+     * @param {string} event
+     * @returns {boolean}
+     */
+    isSignalConnected(target, event) {
+        const signalId = GObject.signal_lookup(event, target.constructor.$gtype);
+        return GObject.signal_has_handler_pending(target, signalId, 0, false);
     }
 
 }

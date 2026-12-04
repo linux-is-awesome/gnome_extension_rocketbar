@@ -27,6 +27,7 @@ export class SettingsPageBase extends Page {
             if (widget.get_active() !== value) widget.set_active(value);
             const row = this.getWidget(`${settingsKey}-row`);
             const arrow = this.getWidget(`${settingsKey}-row-arrow`);
+            value = this.isSignalConnected(row, Event.Activated) ? value : false;
             if (row instanceof Adw.ActionRow) row.set_activatable(value);
             if (arrow instanceof Gtk.Image) arrow.set_sensitive(value);
             if (isConnected) return;
