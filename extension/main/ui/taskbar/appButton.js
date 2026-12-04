@@ -2,6 +2,7 @@
  * @typedef {import('gi://Shell').App} Shell.App
  * @typedef {import('gi://Mtk').Rectangle} Mtk.Rectangle
  * @typedef {import('../../../shared/core/context/jobs.js').Jobs.Job} Job
+ * @typedef {import('./../base/component.js').Component<St.Widget>} Component
  * @typedef {import('../../../shared/utils/config.js').Config} Config
  */
 
@@ -334,6 +335,18 @@ export class AppButton extends RuntimeButton {
         const animationParams = { ...AnimationType.OpacityMin, ...AnimationType.ScaleTriple,
                                   translation_x: originX, translation_y: originY, mode };
         Animation(actor, AnimationDuration.Slow, animationParams).finally(() => actor.destroy());
+    }
+
+    /**
+     * @override
+     * @param {St.Widget|Component} parent
+     * @param {number} [position]
+     * @returns {this}
+     */
+    setParent(parent, position = -1) {
+        super.setParent(parent, position);
+        this.actor.set_text_direction(Clutter.TextDirection.LTR);
+        return this;
     }
 
     #destroy() {
