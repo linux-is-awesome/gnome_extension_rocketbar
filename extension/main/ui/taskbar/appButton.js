@@ -641,7 +641,7 @@ export class AppButton extends RuntimeButton {
                 isMiddleButton,
                 isCtrlPressed } = this.#getClickDetails({ ...params, button });
         if (isPrimaryButton && isCtrlPressed) this.#windows.minimize();
-        else if (isMiddleButton && isCtrlPressed) this.#windows.close(true);
+        else if (isMiddleButton && isCtrlPressed) this.#windows.closeAll();
         else if (isMiddleButton) this.#windows.raise();
         else return false;
         return true;
@@ -717,7 +717,7 @@ export class AppButton extends RuntimeButton {
             case Clutter.KEY_Delete:
             case Clutter.KEY_KP_Delete:
                 if (!this.#windows.size) return false;
-                if (isCtrlPressed) this.#windows.close(true);
+                if (isCtrlPressed) this.#windows.closeAll();
                 else this.#windows.close();
                 return true;
         }
