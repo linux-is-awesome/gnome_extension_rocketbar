@@ -73,6 +73,12 @@ export class SliderMenuItem {
         this.#value.visible = !!text;
     }
 
+    /** @param {boolean} value */
+    set isVisible(value) {
+        if (!this.#actor) return;
+        this.#actor.visible = value;
+    }
+
     /**
      * @param {(menuItem: SliderMenuItem, isClick: boolean) => void} callback
      * @param {string?} [icon]
@@ -138,12 +144,6 @@ export class CollapsibleGroup {
         this.#actor.label.text = value;
     }
 
-    /** @param {boolean} value */
-    set visible(value) {
-        if (!this.#actor || typeof value !== 'boolean') return;
-        this.#actor.visible = value;
-    }
-
     /**
      * @param {string?} [title]
      */
@@ -152,6 +152,32 @@ export class CollapsibleGroup {
         const params = title;
         this.#actor = new PopupSubMenuMenuItem(params);
         this.#actor.connect(Event.Destroy, () => this.#destroy());
+    }
+
+    /**
+     * @param {PopupBaseMenuItem|SliderMenuItem} menuItem
+     */
+    addMenuItem(menuItem) {
+        if (!this.#actor) return;
+        const actor = menuItem?.actor;
+        if (!actor) return;
+        const parent = actor.get_parent();
+        const parentMenu = actor._parent;
+        if (parent) parent.remove_child(actor);
+        if (parentMenu) {
+            parentMenu.disconnectObject(actor);
+            actor.disconnectObject(parentMenu);
+        }
+        this.#actor.menu?.addMenuItem(actor);
+    }
+
+    updateGroupVisibility() {
+        if (!this.#actor) return;
+        const menu = this.#actor?.menu;
+        if (!menu) return;
+        const isVisible = !!menu.box?.get_children().some(menuItem => menuItem.visible);
+        if (!isVisible) menu.close();
+        this.#actor.visible = isVisible;
     }
 
     #destroy() {

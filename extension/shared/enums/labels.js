@@ -5,6 +5,7 @@ const _ = Context.gettext;
 /** @enum {string} */
 export const Label = {
     Pin: _('Pin'),
+    AppManagement: _('App Management'),
     SoundVolumeControl: _('Sound Volume Control'),
     Customize: _('Customize'),
     FindWindow: _('Find Window'),

@@ -74,32 +74,25 @@ class SoundVolumeControlGroup extends CollapsibleGroup {
     #isSyncing = false;
 
     /**
-     * @param {AppButton?} appButton
+     * @param {AppButton} appButton
      */
     constructor(appButton) {
         super(Label.SoundVolumeControl);
         this.#appButton = appButton;
         this.#inputVolumeSlider = new SliderMenuItem((...args) => this.#setVolume(...args));
         this.#outputVolumeSlider = new SliderMenuItem((...args) => this.#setVolume(...args));
-        const menu = this.menu;
-        menu.addMenuItem(this.#inputVolumeSlider.actor);
-        menu.addMenuItem(this.#outputVolumeSlider.actor);
-        menu.connect(Event.OpenStateChanged, () => this.#syncVolume());
+        this.addMenuItem(this.#inputVolumeSlider);
+        this.addMenuItem(this.#outputVolumeSlider);
+        this.menu.connect(Event.OpenStateChanged, () => this.#syncVolume());
         this.actor.connect(Event.Destroy, () => this.#destroy());
     }
 
     update() {
-        const actor = this.actor;
-        if (!actor || !this.#inputVolumeSlider || !this.#outputVolumeSlider) return;
+        if (!this.#inputVolumeSlider || !this.#outputVolumeSlider) return;
         const soundVolumeControl = this.#appButton?.soundVolumeControl;
-        if (!soundVolumeControl?.hasInput && !soundVolumeControl?.hasOutput) {
-            actor.menu?.close();
-            actor.hide();
-            return;
-        }
-        this.#inputVolumeSlider.actor.visible = soundVolumeControl.hasInput;
-        this.#outputVolumeSlider.actor.visible = soundVolumeControl.hasOutput;
-        actor.show();
+        this.#inputVolumeSlider.isVisible = !!soundVolumeControl?.hasInput;
+        this.#outputVolumeSlider.isVisible = !!soundVolumeControl?.hasOutput;
+        this.updateGroupVisibility();
     }
 
     /**
@@ -156,6 +149,70 @@ class SoundVolumeControlGroup extends CollapsibleGroup {
 
 }
 
+class AppManagementGroup extends CollapsibleGroup {
+
+    /** @type {Menu?} */
+    #parent = null;
+
+    /** @type {AppButton?} */
+    #appButton = null;
+
+    /** @type {Config?} */
+    #config = null;
+
+    /** @type {PopupMenuItem?} */
+    #customizeMenuItem = null;
+
+    /**
+     * @param {Menu} parent
+     * @param {AppButton} appButton
+     * @param {Config?} config
+     */
+    constructor(parent, appButton, config) {
+        super(Label.AppManagement);
+        this.#parent = parent;
+        this.#appButton = appButton;
+        this.#config = config;
+        const { _toggleFavoriteItem, _detailsItem } = parent;
+        if (_toggleFavoriteItem) this.addMenuItem(_toggleFavoriteItem);
+        if (_detailsItem) this.addMenuItem(_detailsItem);
+        this.#customizeMenuItem = this.menu.addAction(Label.Customize, () => this.#customize());
+        this.actor.connect(Event.Destroy, () => this.#destroy());
+        this.actor.hide();
+    }
+
+    update() {
+        if (!this.#parent || !this.#customizeMenuItem) return;
+        const { _appSystem, _appFavorites, _toggleFavoriteItem, _detailsItem } = this.#parent;
+        const app = this.#appButton?.app;
+        const appId = app?.id ?? null;
+        const isInstalledApp = appId && app?.get_app_info() ? !!_appSystem?.lookup_app(appId) : false;
+        if (!isInstalledApp) _detailsItem?.hide();
+        if (!isInstalledApp || !this.#config?.showFavorites) _toggleFavoriteItem?.hide();
+        this.#customizeMenuItem.visible = isInstalledApp;
+        this.updateGroupVisibility();
+        if (!this.actor.visible) return;
+        const isFavorite = appId ? _appFavorites?.isFavorite(appId) : null;
+        if (isFavorite) return;
+        _toggleFavoriteItem?.label?.set_text(Label.Pin);
+    }
+
+    #customize() {
+        const appId = this.#appButton?.app?.id;
+        if (!appId) return;
+        this.#parent?.close();
+        Context.navigationApi.navigate(PreferencesPage.TaskbarAppConfig, { appId });
+    }
+
+    #destroy() {
+        this.#parent = null;
+        this.#appButton = null;
+        this.#config = null;
+        this.#customizeMenuItem = null;
+    }
+
+}
+
 class CurrentWorkspaceSection extends PopupMenuSection {
 
     /** @type {AppButton?} */
@@ -193,8 +250,6 @@ class CurrentWorkspaceSection extends PopupMenuSection {
     constructor(appButton) {
         super();
         this.#appButton = appButton;
-        this.actor.hide();
-        this.actor.connect(Event.Destroy, () => this.#destroy());
         /** @type {*} */
         const params = Label.CurrentWorkspace;
         this.#title = new PopupSeparatorMenuItem(params);
@@ -202,6 +257,8 @@ class CurrentWorkspaceSection extends PopupMenuSection {
         this.#minimizeAllItem = this.addAction(Label.MinimizeAll, () => appButton.windows?.minimize());
         this.addAction(Label.RaiseAll, () => appButton.windows?.raise());
         this.addAction(Label.CloseAll, () => appButton.windows?.closeAll());
+        this.actor.connect(Event.Destroy, () => this.#destroy());
+        this.actor.hide();
     }
 
     #destroy() {
@@ -265,12 +322,12 @@ class OtherWorkspacesSection extends PopupMenuSection {
      */
     constructor(appButton) {
         super();
-        this.actor.hide();
         /** @type {*} */
         const params = Label.OtherWorkspaces;
         this.addMenuItem(new PopupSeparatorMenuItem(params));
-        this.addAction(Label.FindWindow, () => appButton?.activate(ActivationBehavior.FindWindow));
-        this.addAction(Label.MoveWindows, () => appButton?.activate(ActivationBehavior.MoveWindows));
+        this.addAction(Label.FindWindow, () => appButton.activate(ActivationBehavior.FindWindow));
+        this.addAction(Label.MoveWindows, () => appButton.activate(ActivationBehavior.MoveWindows));
+        this.actor.hide();
     }
 
 }
@@ -283,9 +340,6 @@ export class Menu extends AppMenu {
     /** @type {AppButton?} */
     #appButton = null;
 
-    /** @type {boolean} */
-    #hasValidAppId = true;
-
     /** @type {CurrentWorkspaceSection?} */
     #currentWorkspaceSection = null;
 
@@ -294,6 +348,9 @@ export class Menu extends AppMenu {
 
     /** @type {SoundVolumeControlGroup?} */
     #soundVolumeControlGroup = null;
+
+    /** @type {AppManagementGroup?} */
+    #appManagementGroup = null;
 
     /** @type {SignalTracker?} */
     #windowSignals = null;
@@ -316,9 +373,7 @@ export class Menu extends AppMenu {
         this.actor.remove_style_class_name(UNWANTED_STYLE_CLASS);
         this.actor.add_style_class_name(STYLE_CLASS);
         const app = appButton?.app;
-        this.#hasValidAppId = app?.id ? !!this._appSystem?.lookup_app(app.id) : false;
         this.#createMenuItems();
-        this.#destroySeparator(this._detailsItem);
         if (app) this.setApp(app);
         this._app?.disconnectObject(this);
         this._updateDetailsVisibility();
@@ -342,6 +397,7 @@ export class Menu extends AppMenu {
         this.#currentWorkspaceSection = null;
         this.#otherWorkspacesSection = null;
         this.#soundVolumeControlGroup = null;
+        this.#appManagementGroup = null;
         this.#config = null;
         super.destroy();
         if (!Menu.#sharedConfig?.destroy(this)) return;
@@ -369,28 +425,34 @@ export class Menu extends AppMenu {
 
     rerender() {
         if (!this._app) return;
+        this.#appManagementGroup?.update();
         this.#soundVolumeControlGroup?.update();
         this.#handleWindows();
         this.#updateSeparators();
     }
 
+    /**
+     * @param {string} settingsKey
+     */
+    #handleConfig(settingsKey) {
+        switch (settingsKey) {
+            case ConfigField.showFavorites:
+                this._updateFavoriteItem();
+                break;
+        }
+    }
+
     #createMenuItems() {
+        this.#addSeparatorAbove(this._onGpuMenuItem);
+        if (!this.#appButton) return;
+        this.#appManagementGroup = new AppManagementGroup(this, this.#appButton, this.#config);
+        this.addMenuItem(this.#appManagementGroup.actor);
         this.#soundVolumeControlGroup = new SoundVolumeControlGroup(this.#appButton);
         this.addMenuItem(this.#soundVolumeControlGroup.actor);
-        if (this.#hasValidAppId) {
-            this.addAction(Label.Customize, () => {
-                const appId = this._app?.id ?? this.#appButton?.app?.id;
-                if (!appId) return;
-                this.close();
-                Context.navigationApi.navigate(PreferencesPage.TaskbarAppConfig, { appId });
-            });
-        }
         this.addMenuItem(new PopupSeparatorMenuItem());
         this.moveMenuItem(this._quitItem, this.numMenuItems);
-        if (!this.#appButton) return;
         this.#currentWorkspaceSection = new CurrentWorkspaceSection(this.#appButton);
         this.#addSection(this.#currentWorkspaceSection, this._windowSection);
-        if (!this.#hasValidAppId) return;
         this.#otherWorkspacesSection = new OtherWorkspacesSection(this.#appButton);
         this.#addSection(this.#otherWorkspacesSection, this._actionSection);
     }
@@ -407,15 +469,13 @@ export class Menu extends AppMenu {
     }
 
     /**
-     * @param {PopupBaseMenuItem} menuItem
+     * @param {PopupMenuItem} menuItem
      */
-    #destroySeparator(menuItem) {
-        const menuItems = this.box.get_children();
-        const itemIndex = menuItems.indexOf(menuItem?.actor);
-        if (itemIndex < 0) return;
-        const detailsSeparator = menuItems[itemIndex - 1];
-        if (detailsSeparator instanceof PopupSeparatorMenuItem === false) return;
-        detailsSeparator.destroy();
+    #addSeparatorAbove(menuItem) {
+        if (!menuItem?.actor) return;
+        const separator = new PopupSeparatorMenuItem();
+        this.addMenuItem(separator);
+        this.box.set_child_below_sibling(separator.actor, menuItem.actor);
     }
 
     #updateSeparators() {
@@ -519,17 +579,6 @@ export class Menu extends AppMenu {
     }
 
     /**
-     * @param {string} settingsKey
-     */
-    #handleConfig(settingsKey) {
-        switch (settingsKey) {
-            case ConfigField.showFavorites:
-                this._updateFavoriteItem();
-                break;
-        }
-    }
-
-    /**
      * @override
      * @param {Clutter.Actor} [actor] Deprecated since GNOME 51.
      * @param {Clutter.Event} [event] Deprecated since GNOME 51.
@@ -546,13 +595,45 @@ export class Menu extends AppMenu {
     /**
      * @override
      */
+    _updateDetailsVisibility() {
+        if (!this._app) return;
+        super._updateDetailsVisibility();
+        this._updateFavoriteItem();
+    }
+
+    /**
+     * @override
+     */
     _updateFavoriteItem() {
+        if (!this._app) return;
         super._updateFavoriteItem();
-        if (!this._toggleFavoriteItem?.visible) return;
-        if (!this.#config?.showFavorites) return this._toggleFavoriteItem.hide();
-        const isFavorite = this._appFavorites?.isFavorite(this._app?.id);
-        if (isFavorite) return;
-        this._toggleFavoriteItem?.label?.set_text(Label.Pin);
+        if (!this.isOpen) return;
+        this.#appManagementGroup?.update();
+        this.#updateSeparators();
+    }
+
+    /**
+     * @override
+     */
+    _updateNewWindowItem() {
+        super._updateNewWindowItem();
+        this.#updateSeparators();
+    }
+
+    /**
+     * @override
+     * @param {PopupBaseMenuItem} menuItem
+     */
+    _updateSeparatorVisibility(menuItem) {
+        if (!this._app || !this.isOpen) return;
+        super._updateSeparatorVisibility(menuItem);
+    }
+
+    /**
+     * @override
+     */
+    _animateLaunch() {
+        this.#appButton?.animateLaunch();
     }
 
     /**
@@ -568,40 +649,5 @@ export class Menu extends AppMenu {
      * @override
      */
     _updateWindowsSection() {}
-
-    /**
-     * @override
-     */
-    _updateNewWindowItem() {
-        super._updateNewWindowItem();
-        this.#updateSeparators();
-    }
-
-    /**
-     * @override
-     */
-    _updateDetailsVisibility() {
-        if (!this._app || !this._detailsItem) return;
-        const appInfo = this._app.get_app_info();
-        const isValidApp = this.#hasValidAppId && appInfo && !appInfo.get_nodisplay();
-        if (isValidApp) super._updateDetailsVisibility();
-        else this._detailsItem.hide();
-    }
-
-    /**
-     * @override
-     */
-    _animateLaunch() {
-        this.#appButton?.animateLaunch();
-    }
-
-    /**
-     * @override
-     * @param {PopupBaseMenuItem} menuItem
-     */
-    _updateSeparatorVisibility(menuItem) {
-        if (!this._app || !this.isOpen) return;
-        super._updateSeparatorVisibility(menuItem);
-    }
 
 }
