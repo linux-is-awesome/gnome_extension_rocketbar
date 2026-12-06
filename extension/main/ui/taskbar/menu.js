@@ -3,8 +3,8 @@
  * @typedef {import('resource:///org/gnome/shell/ui/popupMenu.js').PopupMenuItem} PopupMenuItem
  * @typedef {import('resource:///org/gnome/shell/ui/popupMenu.js').PopupSeparatorMenuItem} PopupSeparatorMenuItem
  * @typedef {import('resource:///org/gnome/shell/ui/popupMenu.js').PopupMenuTransitionParams} PopupMenuTransitionParams
- * @typedef {import('../../../shared/core/context/signals.js').Signals.SignalTracker} SignalTracker
  * @typedef {import('./appButton.js').AppButton} AppButton
+ * @typedef {import('../../utils/taskbar/windowManager.js').WindowManager} Taskbar.WindowManager
  * @typedef {import('../../../shared/utils/config.js').Config} Config
  */
 
@@ -151,7 +151,7 @@ class SoundVolumeControlGroup extends CollapsibleGroup {
 
 class AppManagementGroup extends CollapsibleGroup {
 
-    /** @type {Menu?} */
+    /** @type {AppMenu?} */
     #parent = null;
 
     /** @type {AppButton?} */
@@ -332,6 +332,132 @@ class OtherWorkspacesSection extends PopupMenuSection {
 
 }
 
+class WindowsSection {
+
+    /** @type {PopupMenuSection?} */
+    #section = null;
+
+    /** @type {AppMenu?} */
+    #parent = null;
+
+    /** @type {AppButton?} */
+    #appButton = null;
+
+    /**
+     * @param {Menu} parent
+     * @param {AppButton} appButton
+     */
+    constructor(parent, appButton) {
+        this.#section = parent?._windowSection ?? null;
+        if (!this.#section) return;
+        this.#parent = parent;
+        this.#appButton = appButton;
+        this.#section.actor.connect(Event.Destroy, () => this.#destroy());
+    }
+
+    /**
+     * @param {(windowManager: Taskbar.WindowManager) => void} callback
+     */
+    update(callback) {
+        if (!this.#section || !this.#parent) return;
+        let lastFocusedMenuItemIndex = this.#section.box?.get_children().findIndex(
+            item => item.has_key_focus()) ?? -1;
+        this.disconnectWindows();
+        this.#section.removeAll();
+        const windowManager = this.#appButton?.windows;
+        if (!windowManager) return;
+        const appName = this.#appButton?.app?.get_name();
+        const windows = windowManager.list ?? new Set();
+        const activeWindow = windowManager.activeWindow;
+        const hasMultipleWindows = windows.size > 1;
+        const menuItems = [];
+        for (const window of windows) {
+            const menuItem = this.#addWindow(window, windowManager, appName);
+            if (!menuItem) continue;
+            menuItems.push(menuItem);
+            if (!hasMultipleWindows) continue;
+            const isActive = window === activeWindow;
+            menuItem.setOrnament(isActive ? Ornament.DOT : Ornament.NO_DOT);
+        }
+        const { actor, _openWindowsHeader } = this.#parent;
+        if (_openWindowsHeader) {
+            _openWindowsHeader.visible = !!menuItems.length;
+        }
+        callback(windowManager);
+        if (lastFocusedMenuItemIndex < 0) return;
+        const maxIndex = menuItems.length - 1;
+        if (maxIndex < 0) actor.navigate_focus(null, St.DirectionType.TAB_FORWARD, false);
+        else menuItems[Math.min(lastFocusedMenuItemIndex, maxIndex)].grab_key_focus();
+    }
+
+    disconnectWindows() {
+        Context.signals.removeAll(this);
+    }
+
+    /**
+     * @param {Meta.Window} window
+     * @param {Taskbar.WindowManager} windowManager
+     * @param {string?} [appName]
+     * @returns {PopupMenuItem?}
+     */
+    #addWindow(window, windowManager, appName) {
+        if (!this.#section) return null;
+        const menuItem = this.#section.addAction(
+            windowManager.getTitle(window, appName), event => this.#handleMenuItemClick(window, event));
+        menuItem.label?.set_x_expand(true);
+        menuItem.connect(Event.KeyPress, (_, event) => this.#handleMenuItemKeyPress(window, event));
+        Context.signals.add(this, [window,
+            Event.Unmanaged, () => Context.signals.remove(this, window),
+            Event.TitleChanged, () => menuItem.label?.set_text(windowManager.getTitle(window, appName))]);
+        if (!window.can_close()) return menuItem;
+        const closeButton = new St.Button(WindowCloseButtonProps);
+        menuItem.add_child(closeButton);
+        menuItem.connect(Event.Hover, () => menuItem.hover ?
+            closeButton.set({ ...AnimationType.OpacityMax, width: -1 }) :
+            closeButton.set(WindowCloseButtonProps));
+        closeButton.connect(Event.Clicked, () => windowManager.close(window));
+        return menuItem;
+    }
+
+    /**
+     * @param {Meta.Window} window
+     * @param {Clutter.Event} event
+     */
+    #handleMenuItemClick(window, event) {
+        const windowManager = this.#appButton?.windows;
+        if (!window || !windowManager) return;
+        const button = event.type() === Clutter.EventType.BUTTON_RELEASE ? event.get_button() : null;
+        if (button === Clutter.BUTTON_MIDDLE) windowManager.close(window);
+        else windowManager.activate(window);
+    }
+
+    /**
+     * @param {Meta.Window} window
+     * @param {Clutter.Event} event
+     * @returns {boolean}
+     */
+    #handleMenuItemKeyPress(window, event) {
+        const windowManager = this.#appButton?.windows;
+        if (!event || !windowManager) return Clutter.EVENT_PROPAGATE;
+        const key = event.get_key_symbol();
+        switch (key) {
+            case Clutter.KEY_Delete:
+            case Clutter.KEY_KP_Delete:
+                windowManager.close(window);
+                return Clutter.EVENT_STOP;
+        }
+        return Clutter.EVENT_PROPAGATE;
+    }
+
+    #destroy() {
+        Context.signals.removeAll(this);
+        this.#section = null;
+        this.#parent = null;
+        this.#appButton = null;
+    }
+
+}
+
 export class Menu extends AppMenu {
 
     /** @type {SharedConfig?} */
@@ -339,6 +465,9 @@ export class Menu extends AppMenu {
 
     /** @type {AppButton?} */
     #appButton = null;
+
+    /** @type {WindowsSection?} */
+    #windowsSection = null;
 
     /** @type {CurrentWorkspaceSection?} */
     #currentWorkspaceSection = null;
@@ -351,9 +480,6 @@ export class Menu extends AppMenu {
 
     /** @type {AppManagementGroup?} */
     #appManagementGroup = null;
-
-    /** @type {SignalTracker?} */
-    #windowSignals = null;
 
     /** @type {Config?} */
     #config = this.#configProvider.get(this, settingsKey => this.#handleConfig(settingsKey));
@@ -389,11 +515,10 @@ export class Menu extends AppMenu {
      */
     destroy() {
         Context.signals.removeAll(this);
-        this.#windowSignals?.destroy();
-        this.#windowSignals = null;
         this.close();
         this._app = null;
         this.#appButton = null;
+        this.#windowsSection = null;
         this.#currentWorkspaceSection = null;
         this.#otherWorkspacesSection = null;
         this.#soundVolumeControlGroup = null;
@@ -419,7 +544,7 @@ export class Menu extends AppMenu {
      * @param {PopupMenuTransitionParams} [params]
      */
     close(params) {
-        this.#windowSignals?.removeAll();
+        this.#windowsSection?.disconnectWindows();
         super.close(params);
     }
 
@@ -451,6 +576,7 @@ export class Menu extends AppMenu {
         this.addMenuItem(this.#soundVolumeControlGroup.actor);
         this.addMenuItem(new PopupSeparatorMenuItem());
         this.moveMenuItem(this._quitItem, this.numMenuItems);
+        this.#windowsSection = new WindowsSection(this, this.#appButton);
         this.#currentWorkspaceSection = new CurrentWorkspaceSection(this.#appButton);
         this.#addSection(this.#currentWorkspaceSection, this._windowSection);
         this.#otherWorkspacesSection = new OtherWorkspacesSection(this.#appButton);
@@ -484,98 +610,19 @@ export class Menu extends AppMenu {
     }
 
     #handleWindows() {
-        if (!this._app || !this.#appButton ||
-            !this.#config || !this._windowSection) return;
-        let lastFocusedMenuItemIndex = this._windowSection.box?.get_children().findIndex(
-            item => item.has_key_focus()) ?? -1;
-        this.#windowSignals?.removeAll();
-        this._windowSection.removeAll();
-        const { isolateWorkspaces } = this.#config;
-        const appName = this._app.get_name();
-        const appWindows = this._app.get_windows();
-        const windowManager = this.#appButton.windows;
-        const taskbarWindows = windowManager?.list ?? new Set();
-        const workspaceWindows = windowManager?.workspaceWindows ?? [];
-        const activeWindow = windowManager?.activeWindow;
-        const hasMultipleTaskbarWindows = taskbarWindows.size > 1;
-        const windowMenuItems = [];
-        for (const window of taskbarWindows) {
-            const menuItem = this.#addWindow(window, appName);
-            if (!menuItem) continue;
-            windowMenuItems.push(menuItem);
-            if (!hasMultipleTaskbarWindows) continue;
-            const isActive = window === activeWindow;
-            menuItem.setOrnament(isActive ? Ornament.DOT : Ornament.NO_DOT);
-        }
-        this._openWindowsHeader.visible = !!windowMenuItems?.length;
-        if (this.#currentWorkspaceSection) {
+        this.#windowsSection?.update(windowManager => {
+            if (!this.#config ||
+                !this.#currentWorkspaceSection ||
+                !this.#otherWorkspacesSection) return;
+            const { isolateWorkspaces } = this.#config;
+            const workspaceWindows = windowManager.workspaceWindows;
+            const hasAppWindows = !!this._app?.get_windows().length;
+            const hasWorkspaceWindows = !!workspaceWindows.length;
             this.#currentWorkspaceSection.isTitleVisible = !isolateWorkspaces;
             this.#currentWorkspaceSection.windows = workspaceWindows;
-        }
-        if (this.#otherWorkspacesSection) {
-            const isSectionVisible = isolateWorkspaces && !!appWindows.length && !workspaceWindows.length;
+            const isSectionVisible = isolateWorkspaces && hasAppWindows && !hasWorkspaceWindows;
             this.#otherWorkspacesSection.isVisible = isSectionVisible;
-        }
-        if (lastFocusedMenuItemIndex < 0) return;
-        const maxIndex = windowMenuItems.length - 1;
-        if (maxIndex < 0) this.actor?.navigate_focus(null, St.DirectionType.TAB_FORWARD, false);
-        else windowMenuItems[Math.min(lastFocusedMenuItemIndex, maxIndex)].grab_key_focus();
-    }
-
-    /**
-     * @param {Meta.Window} window
-     * @param {string} appName
-     * @returns {PopupMenuItem?}
-     */
-    #addWindow(window, appName) {
-        const windowManager = this.#appButton?.windows;
-        if (!windowManager) return null;
-        const menuItem = this._windowSection.addAction(
-            windowManager.getTitle(window, appName), event => this.#handleWindowMenuItemClick(window, event));
-        menuItem.label?.set_x_expand(true);
-        menuItem.connect(Event.KeyPress, (_, event) => this.#handleWindowMenuItemKeyPress(window, event));
-        this.#windowSignals ??= Context.signals.new();
-        this.#windowSignals.add([window,
-            Event.Unmanaged, () => this.#windowSignals?.remove(window),
-            Event.TitleChanged, () => menuItem.label?.set_text(windowManager.getTitle(window, appName))]);
-        if (!window.can_close()) return menuItem;
-        const closeButton = new St.Button(WindowCloseButtonProps);
-        menuItem.add_child(closeButton);
-        menuItem.connect(Event.Hover, () => menuItem.hover ?
-            closeButton.set({ ...AnimationType.OpacityMax, width: -1 }) :
-            closeButton.set(WindowCloseButtonProps));
-        closeButton.connect(Event.Clicked, () => windowManager.close(window));
-        return menuItem;
-    }
-
-    /**
-     * @param {Meta.Window} window
-     * @param {Clutter.Event} event
-     */
-    #handleWindowMenuItemClick(window, event) {
-        const windowManager = this.#appButton?.windows;
-        if (!window || !windowManager) return;
-        const button = event.type() === Clutter.EventType.BUTTON_RELEASE ? event.get_button() : null;
-        if (button === Clutter.BUTTON_MIDDLE) windowManager.close(window);
-        else windowManager.activate(window);
-    }
-
-    /**
-     * @param {Meta.Window} window
-     * @param {Clutter.Event} event
-     * @returns {boolean}
-     */
-    #handleWindowMenuItemKeyPress(window, event) {
-        const windowManager = this.#appButton?.windows;
-        if (!event || !windowManager) return Clutter.EVENT_PROPAGATE;
-        const key = event.get_key_symbol();
-        switch (key) {
-            case Clutter.KEY_Delete:
-            case Clutter.KEY_KP_Delete:
-                windowManager.close(window);
-                return Clutter.EVENT_STOP;
-        }
-        return Clutter.EVENT_PROPAGATE;
+        });
     }
 
     /**
