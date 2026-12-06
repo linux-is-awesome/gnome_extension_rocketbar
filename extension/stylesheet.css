@@ -90,7 +90,15 @@
 .popup-separator-menu-item {
     font-size: 0.9em;
     padding-top: 6px;
-    padding-bottom: 6px;
+    padding-bottom: 5px;
+}
+.rocketbar__popup-menu
+.popup-menu-item {
+    margin-top: 1px;
+}
+.rocketbar__popup-menu
+.popup-sub-menu {
+    margin-bottom: 0;
 }
 .rocketbar__popup-menu
 .popup-sub-menu
