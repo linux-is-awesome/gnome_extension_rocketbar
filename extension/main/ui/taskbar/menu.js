@@ -27,6 +27,8 @@ import { ConfigOptions, ActivationBehavior } from '../../../shared/enums/taskbar
 
 const UNWANTED_STYLE_CLASS = 'app-menu';
 const STYLE_CLASS = 'rocketbar__popup-menu';
+const WINDOW_CLOSE_BUTTON_STYLE_CLASS = 'icon-button flat';
+const WINDOW_CLOSE_BUTTON_ICON = 'window-close-symbolic';
 
 /** @type {{favoritesSection: boolean, showSingleWindow: boolean}} */
 const DefaultProps = {
@@ -36,8 +38,8 @@ const DefaultProps = {
 
 /** @type {{[prop: string]: *}} */
 const WindowCloseButtonProps = {
-    style_class: 'icon-button flat',
-    icon_name: 'window-close-symbolic',
+    style_class: WINDOW_CLOSE_BUTTON_STYLE_CLASS,
+    icon_name: WINDOW_CLOSE_BUTTON_ICON,
     accessible_name: Label.Close,
     y_align: Clutter.ActorAlign.CENTER,
     opacity: AnimationType.OpacityMin,
