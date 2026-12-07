@@ -12,17 +12,28 @@ import Context from '../../core/context.js';
 import { Delay } from '../../../shared/enums/general.js';
 
 /**
- * @param {string?} [title]
- * @param {string?} [appName]
- * @returns {string?}
+ * Note: Removes the app name from a window title around common separators
+ *       when `appName` is provided, and ignores trailing parenthetical
+ *       decorations in the app name.
+ *
+ * @param {string?} [title] Window title to shorten.
+ * @param {string?} [appName] App name to remove; skipped when omitted.
+ * @returns {string?} Shortened title, or the original title when nothing matches.
+ * @example
+ * WindowTitle("Document — App Name", "App Name"); // "Document"
+ * WindowTitle("App Name - Document", "App Name"); // "Document"
+ * WindowTitle("Inbox · App Name", "App Name (Some)"); // "Inbox"
  */
-const WindowTitle = (title = null, appName) => {
+const WindowTitle = (title = null, appName = null) => {
     if (!title || !appName) return title || appName || null;
-    const endRegExp = new RegExp(` [-—](?=[^-]*$).*${appName}$`);
-    if (endRegExp.test(title)) {
-        return title.replace(endRegExp, '') || title;
-    }
-    return title.replace(new RegExp(`^${appName} - `), '') || title;
+    const baseName = appName.replace(/(?:\s*\([^)]*\))+$/u, '').trim();
+    if (!baseName) return title;
+    const escapedName = baseName.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+    const separator = String.raw`\s*[-–—·•]\s*`;
+    const name = `${escapedName}(?:\\s*\\([^)]*\\))*`;
+    const pattern = new RegExp(`^(?:${name}${separator})|(?:${separator}${name})$`, 'gu');
+    const value = title.replace(pattern, '').trim();
+    return value || title;
 };
 
 class CycleWindowsQueue {
