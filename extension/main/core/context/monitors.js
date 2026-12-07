@@ -1,5 +1,5 @@
 /**
- * @typedef {{index: number, x: number, y: number, width: number, height: number, geometry_scale: number}} MonitorInfo
+ * @typedef {{index: number, x: number, y: number, width: number, height: number, geometry_scale: number, workArea?: Mtk.Rectangle}} MonitorInfo
  */
 
 import Meta from 'gi://Meta';
@@ -72,7 +72,12 @@ export default class Monitors {
      */
     getMonitorInfo(rect) {
         const monitorIndex = this.getMonitorIndex(rect);
-        return this.list[monitorIndex] ?? null;
+        const monitorInfo = this.list[monitorIndex] ?? null;
+        if (!monitorInfo) return null;
+        const workspace = global.workspace_manager.get_workspace_by_index(0);
+        if (!workspace) return monitorInfo;
+        const workArea = workspace.get_work_area_for_monitor(monitorIndex);
+        return { ...monitorInfo, workArea };
     }
 
     /**
