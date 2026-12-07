@@ -46,12 +46,12 @@ export default class Desktop {
 
     /** @type {number} */
     get globalScale() {
-        return this.#themeContext?.scale_factor ?? 0;
+        return this.#themeContext?.scale_factor ?? 1;
     }
 
     /** @type {number} */
     get fontScale() {
-        return this.#uiSettings?.get_double(FONT_SCALE_SETTINGS_KEY) ?? 0;
+        return this.#uiSettings?.get_double(FONT_SCALE_SETTINGS_KEY) ?? 1;
     }
 
     /** @type {St.IconTheme} */
