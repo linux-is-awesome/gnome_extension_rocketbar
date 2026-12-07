@@ -160,15 +160,17 @@ export class CollapsibleGroup {
     addMenuItem(menuItem) {
         if (!this.#actor) return;
         const actor = menuItem?.actor;
-        if (!actor) return;
-        const parent = actor.get_parent();
+        const menu = this.#actor.menu;
+        if (!actor || !menu) return;
         const parentMenu = actor._parent;
+        if (parentMenu === menu) return;
+        const parent = actor.get_parent();
         if (parent) parent.remove_child(actor);
         if (parentMenu) {
             parentMenu.disconnectObject(actor);
             actor.disconnectObject(parentMenu);
         }
-        this.#actor.menu?.addMenuItem(actor);
+        menu.addMenuItem(actor);
     }
 
     updateGroupVisibility() {
