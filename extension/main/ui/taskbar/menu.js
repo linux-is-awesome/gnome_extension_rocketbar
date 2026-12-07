@@ -29,6 +29,7 @@ const UNWANTED_STYLE_CLASS = 'app-menu';
 const STYLE_CLASS = 'rocketbar__popup-menu';
 const WINDOW_CLOSE_BUTTON_STYLE_CLASS = 'icon-button flat';
 const WINDOW_CLOSE_BUTTON_ICON = 'window-close-symbolic';
+const MAX_HEIGHT_THRESHOLD = 0.95;
 
 /** @type {{favoritesSection: boolean, showSingleWindow: boolean}} */
 const DefaultProps = {
@@ -538,6 +539,7 @@ export class Menu extends AppMenu {
     open(params) {
         if (!this.#appButton) return;
         this.rerender();
+        this.#updateMaxHeight();
         super.open(params);
     }
 
@@ -609,6 +611,16 @@ export class Menu extends AppMenu {
     #updateSeparators() {
         if (!this.isOpen) return;
         this.emit(Event.OpenStateChanged, true);
+    }
+
+    #updateMaxHeight() {
+        if (!this.#appButton) return;
+        const monitorInfo = Context.monitors.getMonitorInfo(this.#appButton.rect);
+        if (!monitorInfo?.workArea) return;
+        const { globalScale } = Context.desktop;
+        const { workArea } = monitorInfo;
+        const maxHeight = Math.round(workArea.height / globalScale * MAX_HEIGHT_THRESHOLD);
+        this.actor.style = `max-height: ${maxHeight}px;`;
     }
 
     #handleWindows() {
