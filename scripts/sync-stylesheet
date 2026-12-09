@@ -1,0 +1,34 @@
+#!/bin/sh
+set -e
+
+SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+ROOT_DIR=$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)
+SOURCE="$ROOT_DIR/extension/stylesheet.css"
+
+MODE=release
+if [ "${1:-}" = dev ]; then
+    MODE=dev
+fi
+
+if [ "$MODE" = dev ]; then
+    METADATA="$ROOT_DIR/extension-dev/metadata.json"
+else
+    METADATA="$ROOT_DIR/extension/metadata.json"
+fi
+
+UUID=$(grep -oP '(?<="uuid": ")[^"]*' "$METADATA")
+INSTALL_PATH="${XDG_DATA_HOME:-$HOME/.local/share}/gnome-shell/extensions/$UUID"
+DEST="$INSTALL_PATH/stylesheet.css"
+
+if [ ! -f "$SOURCE" ]; then
+    echo "Source not found: $SOURCE" >&2
+    exit 1
+fi
+
+if [ ! -d "$INSTALL_PATH" ]; then
+    echo "Extension not installed: $INSTALL_PATH" >&2
+    exit 1
+fi
+
+cp "$SOURCE" "$DEST"
+echo "Synced stylesheet to $DEST"

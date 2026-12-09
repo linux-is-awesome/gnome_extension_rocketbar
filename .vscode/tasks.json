@@ -24,6 +24,17 @@
             "problemMatcher": []
         },
         {
+            "label": "sync-stylesheet",
+            "type": "shell",
+            "command": "cd scripts && ./sync-stylesheet",
+            "group": "build",
+            "presentation": {
+                "reveal": "always",
+                "panel": "shared"
+            },
+            "problemMatcher": []
+        },
+        {
             "label": "restart",
             "type": "shell",
             "command": "cd scripts && ./restart",
@@ -60,6 +71,17 @@
             "label": "install-dev",
             "type": "shell",
             "command": "cd scripts && ./install dev",
+            "group": "build",
+            "presentation": {
+                "reveal": "always",
+                "panel": "shared"
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "sync-stylesheet-dev",
+            "type": "shell",
+            "command": "cd scripts && ./sync-stylesheet dev",
             "group": "build",
             "presentation": {
                 "reveal": "always",
