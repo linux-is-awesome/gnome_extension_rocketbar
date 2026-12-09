@@ -152,6 +152,10 @@ export class CollapsibleGroup {
         const params = title;
         this.#actor = new PopupSubMenuMenuItem(params);
         this.#actor.connect(Event.Destroy, () => this.#destroy());
+        const menuActor = this.#actor.menu?.actor;
+        if (!menuActor) return;
+        menuActor.connect(Event.HeightChanged, () => void (!!this.#actor &&
+            menuActor.set_height(Math.round(menuActor.height))));
     }
 
     /**
