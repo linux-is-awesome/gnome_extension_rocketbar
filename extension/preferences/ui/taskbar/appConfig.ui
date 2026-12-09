@@ -157,7 +157,7 @@
                                         <child>
                                             <object class="AdwButtonRow" id="reset-all">
                                                 <property name="title" translatable="yes">Reset All to Default</property>
-                                                <property name="visible">false</property>
+                                                <property name="sensitive">false</property>
                                                 <style>
                                                     <class name="destructive-action"/>
                                                 </style>

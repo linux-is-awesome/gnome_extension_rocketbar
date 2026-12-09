@@ -148,7 +148,7 @@ export default class extends AppSettingsPage {
             const isActive = hasOverride && this.hasOverride(this.#appId, OverrideKey[settingsKey]);
             resetButton.set_sensitive(isActive);
         }
-        this.getButtonRow(Widget.ResetAll).set_visible(hasOverride);
+        this.getButtonRow(Widget.ResetAll).set_sensitive(hasOverride);
     }
 
 }
