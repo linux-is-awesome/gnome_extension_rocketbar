@@ -1,6 +1,5 @@
 /**
  * @typedef {import('resource:///org/gnome/shell/ui/popupMenu.js').PopupBaseMenuItem} PopupBaseMenuItem
- * @typedef {import('resource:///org/gnome/shell/ui/popupMenu.js').PopupMenuItem} PopupMenuItem
  * @typedef {import('resource:///org/gnome/shell/ui/popupMenu.js').PopupSeparatorMenuItem} PopupSeparatorMenuItem
  * @typedef {import('resource:///org/gnome/shell/ui/popupMenu.js').PopupMenuTransitionParams} PopupMenuTransitionParams
  * @typedef {import('./appButton.js').AppButton} AppButton
@@ -16,8 +15,12 @@ import { Ornament,
          PopupMenuSection,
          PopupSeparatorMenuItem } from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import Context from '../../core/context.js';
-import { SliderMenuItem, CollapsibleGroup } from '../base/menu.js';
-import { AnimationType } from '../base/animation.js';
+import { SliderMenuItem,
+         CollapsibleGroup,
+         SectionTitle,
+         MenuTitle,
+         MenuItemButton,
+         Menu as BaseMenu } from '../base/menu.js';
 import { SharedConfig } from '../../../shared/utils/config.js';
 import { SoundVolumeIcon } from '../../utils/soundVolumeIcon.js';
 import { Event, PreferencesPage } from '../../../shared/enums/general.js';
@@ -25,9 +28,6 @@ import { SettingsKey } from '../../../shared/enums/settings.js';
 import { Label } from '../../../shared/enums/labels.js';
 import { ConfigOptions, ActivationBehavior } from '../../../shared/enums/taskbar.js';
 
-const UNWANTED_STYLE_CLASS = 'app-menu';
-const STYLE_CLASS = 'rocketbar__popup-menu';
-const WINDOW_CLOSE_BUTTON_STYLE_CLASS = 'icon-button flat';
 const WINDOW_CLOSE_BUTTON_ICON = 'window-close-symbolic';
 const MAX_HEIGHT_THRESHOLD = 0.95;
 
@@ -35,16 +35,6 @@ const MAX_HEIGHT_THRESHOLD = 0.95;
 const DefaultProps = {
     favoritesSection: true,
     showSingleWindow: true
-};
-
-/** @type {{[prop: string]: *}} */
-const WindowCloseButtonProps = {
-    style_class: WINDOW_CLOSE_BUTTON_STYLE_CLASS,
-    icon_name: WINDOW_CLOSE_BUTTON_ICON,
-    accessible_name: Label.Close,
-    y_align: Clutter.ActorAlign.CENTER,
-    opacity: AnimationType.OpacityMin,
-    width: 1
 };
 
 /** @enum {number} */
@@ -163,7 +153,7 @@ class AppManagementGroup extends CollapsibleGroup {
     /** @type {Config?} */
     #config = null;
 
-    /** @type {PopupMenuItem?} */
+    /** @type {PopupBaseMenuItem?} */
     #customizeMenuItem = null;
 
     /**
@@ -227,7 +217,7 @@ class CurrentWorkspaceSection extends PopupMenuSection {
     /** @type {PopupSeparatorMenuItem?} */
     #title = null;
 
-    /** @type {Map<number, PopupMenuItem?>?} */
+    /** @type {Map<number, PopupBaseMenuItem?>?} */
     #actions = new Map();
 
     /** @type {PopupBaseMenuItem?} */
@@ -256,7 +246,7 @@ class CurrentWorkspaceSection extends PopupMenuSection {
         /** @type {*} */
         const params = Label.CurrentWorkspace;
         this.#title = new PopupSeparatorMenuItem(params);
-        this.addMenuItem(this.#title);
+        this.addMenuItem(SectionTitle(this.#title));
         this.#minimizeAllItem = this.addAction(Label.MinimizeAll, () => appButton.windows?.minimize());
         this.addAction(Label.RaiseAll, () => appButton.windows?.raise());
         this.addAction(Label.CloseAll, () => appButton.windows?.closeAll());
@@ -327,7 +317,7 @@ class OtherWorkspacesSection extends PopupMenuSection {
         super();
         /** @type {*} */
         const params = Label.OtherWorkspaces;
-        this.addMenuItem(new PopupSeparatorMenuItem(params));
+        this.addMenuItem(SectionTitle(new PopupSeparatorMenuItem(params)));
         this.addAction(Label.FindWindow, () => appButton.activate(ActivationBehavior.FindWindow));
         this.addAction(Label.MoveWindows, () => appButton.activate(ActivationBehavior.MoveWindows));
         this.actor.hide();
@@ -356,6 +346,8 @@ class WindowsSection {
         this.#parent = parent;
         this.#appButton = appButton;
         this.#section.actor.connect(Event.Destroy, () => this.#destroy());
+        const header = parent._openWindowsHeader;
+        if (header) SectionTitle(header);
     }
 
     /**
@@ -383,8 +375,8 @@ class WindowsSection {
             menuItem.setOrnament(isActive ? Ornament.DOT : Ornament.NO_DOT);
         }
         const { actor, _openWindowsHeader } = this.#parent;
-        if (_openWindowsHeader) {
-            _openWindowsHeader.visible = !!menuItems.length;
+        if (_openWindowsHeader?.label) {
+            _openWindowsHeader.label.visible = !!menuItems.length;
         }
         callback(windowManager);
         if (lastFocusedMenuItemIndex < 0) return;
@@ -401,24 +393,20 @@ class WindowsSection {
      * @param {Meta.Window} window
      * @param {Taskbar.WindowManager} windowManager
      * @param {string?} [appName]
-     * @returns {PopupMenuItem?}
+     * @returns {PopupBaseMenuItem?}
      */
     #addWindow(window, windowManager, appName) {
         if (!this.#section) return null;
         const menuItem = this.#section.addAction(
             windowManager.getTitle(window, appName), event => this.#handleMenuItemClick(window, event));
-        menuItem.label?.set_x_expand(true);
         menuItem.connect(Event.KeyPress, (_, event) => this.#handleMenuItemKeyPress(window, event));
         Context.signals.add(this, [window,
             Event.Unmanaged, () => Context.signals.remove(this, window),
             Event.TitleChanged, () => menuItem.label?.set_text(windowManager.getTitle(window, appName))]);
         if (!window.can_close()) return menuItem;
-        const closeButton = new St.Button(WindowCloseButtonProps);
-        menuItem.add_child(closeButton);
-        menuItem.connect(Event.Hover, () => menuItem.hover ?
-            closeButton.set({ ...AnimationType.OpacityMax, width: -1 }) :
-            closeButton.set(WindowCloseButtonProps));
-        closeButton.connect(Event.Clicked, () => windowManager.close(window));
+        const closeButton = new MenuItemButton(WINDOW_CLOSE_BUTTON_ICON, Label.Close);
+        closeButton.setParent(menuItem);
+        closeButton.actor.connect(Event.Clicked, () => windowManager.close(window));
         return menuItem;
     }
 
@@ -469,6 +457,9 @@ export class Menu extends AppMenu {
     /** @type {AppButton?} */
     #appButton = null;
 
+    /** @type {MenuTitle?} */
+    #title = null;
+
     /** @type {WindowsSection?} */
     #windowsSection = null;
 
@@ -498,9 +489,8 @@ export class Menu extends AppMenu {
      */
     constructor(appButton) {
         super(appButton.actor, St.Side.TOP, DefaultProps);
+        BaseMenu(this);
         this.#appButton = appButton;
-        this.actor.remove_style_class_name(UNWANTED_STYLE_CLASS);
-        this.actor.add_style_class_name(STYLE_CLASS);
         const app = appButton?.app;
         this.#createMenuItems();
         if (app) this.setApp(app);
@@ -526,6 +516,7 @@ export class Menu extends AppMenu {
         this.#otherWorkspacesSection = null;
         this.#soundVolumeControlGroup = null;
         this.#appManagementGroup = null;
+        this.#title = null;
         this.#config = null;
         super.destroy();
         if (!Menu.#sharedConfig?.destroy(this)) return;
@@ -553,7 +544,8 @@ export class Menu extends AppMenu {
     }
 
     rerender() {
-        if (!this._app) return;
+        if (!this._app || !this.#title) return;
+        this.#title.isActive = !!this.#appButton?.isActive;
         this.#appManagementGroup?.update();
         this.#soundVolumeControlGroup?.update();
         this.#handleWindows();
@@ -572,7 +564,7 @@ export class Menu extends AppMenu {
     }
 
     #createMenuItems() {
-        this.#addSeparatorAbove(this._onGpuMenuItem);
+        this.#addSeparator(this._onGpuMenuItem);
         if (!this.#appButton) return;
         this.#appManagementGroup = new AppManagementGroup(this, this.#appButton, this.#config);
         this.addMenuItem(this.#appManagementGroup.actor);
@@ -585,6 +577,7 @@ export class Menu extends AppMenu {
         this.#addSection(this.#currentWorkspaceSection, this._windowSection);
         this.#otherWorkspacesSection = new OtherWorkspacesSection(this.#appButton);
         this.#addSection(this.#otherWorkspacesSection, this._actionSection);
+        this.#addTitle();
     }
 
     /**
@@ -599,13 +592,21 @@ export class Menu extends AppMenu {
     }
 
     /**
-     * @param {PopupMenuItem} menuItem
+     * @param {PopupBaseMenuItem} menuItem
+     * @param {boolean} [below]
      */
-    #addSeparatorAbove(menuItem) {
+    #addSeparator(menuItem, below = false) {
         if (!menuItem?.actor) return;
         const separator = new PopupSeparatorMenuItem();
         this.addMenuItem(separator);
-        this.box.set_child_below_sibling(separator.actor, menuItem.actor);
+        if (below) this.box.set_child_above_sibling(separator.actor, menuItem.actor);
+        else this.box.set_child_below_sibling(separator.actor, menuItem.actor);
+    }
+
+    #addTitle() {
+        const appName = this.#appButton?.app?.get_name();
+        if (!appName) return;
+        this.#title = new MenuTitle(appName, this);
     }
 
     #updateSeparators() {
