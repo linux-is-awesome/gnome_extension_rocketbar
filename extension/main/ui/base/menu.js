@@ -1,8 +1,11 @@
 /**
  * @typedef {import('resource:///org/gnome/shell/ui/slider.js').Slider} Slider
+ * @typedef {import('resource:///org/gnome/shell/ui/popupMenu.js').PopupMenu} PopupMenu
  * @typedef {import('resource:///org/gnome/shell/ui/popupMenu.js').PopupBaseMenuItem} PopupBaseMenuItem
  * @typedef {import('resource:///org/gnome/shell/ui/popupMenu.js').PopupSubMenu} PopupSubMenu
+ * @typedef {import('resource:///org/gnome/shell/ui/popupMenu.js').PopupMenuItem} PopupMenuItem
  * @typedef {import('resource:///org/gnome/shell/ui/popupMenu.js').PopupSubMenuMenuItem} PopupSubMenuMenuItem
+ * @typedef {import('resource:///org/gnome/shell/ui/popupMenu.js').PopupSeparatorMenuItem} PopupSeparatorMenuItem
  */
 
 import Clutter from 'gi://Clutter';
@@ -10,20 +13,35 @@ import St from 'gi://St';
 import { Slider } from 'resource:///org/gnome/shell/ui/slider.js';
 import { Ornament,
          PopupSubMenuMenuItem,
-         PopupBaseMenuItem } from 'resource:///org/gnome/shell/ui/popupMenu.js';
+         PopupBaseMenuItem,
+         PopupMenuItem } from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import { Icon } from './icon.js';
-import { Event } from '../../../shared/enums/general.js';
+import { AnimationType } from './animation.js';
+import { Event, PseudoClass } from '../../../shared/enums/general.js';
 
-const SLIDER_ICON_STYLE_CLASS = 'popup-menu-icon';
+const MENU_STYLE_CLASS = 'rocketbar__popup-menu';
+const MENU_TITLE_STYLE_CLASS = 'rocketbar__popup-menu_title';
+const SECTION_TITLE_STYLE_CLASS = 'rocketbar__popup-menu_section_title';
+const MENU_ITEM_BUTTON_PARENT_STYLE_CLASS = 'rocketbar__popup-menu_menu-item-button_parent';
+const MENU_ITEM_BUTTON_STYLE_CLASS = 'icon-button flat';
+const MENU_ITEM_ICON_STYLE_CLASS = 'popup-menu-icon';
+const BASE_APP_MENU_STYLE_CLASS = 'app-menu';
+
+/** @type {{[prop: string]: *}} */
+const MenuTitleProps = {
+    style_class: MENU_TITLE_STYLE_CLASS,
+    reactive: false,
+    can_focus: false
+};
+
+/** @type {{[prop: string]: *}} */
+const MenuItemIconProps = {
+    style_class: MENU_ITEM_ICON_STYLE_CLASS
+};
 
 /** @type {{[prop: string]: *}} */
 const SliderMenuItemProps = {
     activate: false
-};
-
-/** @type {{[prop: string]: *}} */
-const SliderIconProps = {
-    style_class: SLIDER_ICON_STYLE_CLASS
 };
 
 /** @type {{[prop: string]: *}} */
@@ -32,6 +50,67 @@ const SliderValueProps = {
     y_expand: true,
     y_align: Clutter.ActorAlign.CENTER
 };
+
+/** @type {{[prop: string]: *}} */
+const MenuItemButtonProps = {
+    style_class: MENU_ITEM_BUTTON_STYLE_CLASS,
+    y_align: Clutter.ActorAlign.CENTER,
+    opacity: AnimationType.OpacityMin,
+    width: 1
+};
+
+/**
+ * @param {PopupMenu} source
+ */
+export const Menu = source => {
+    const actor = source.actor;
+    actor.remove_style_class_name(BASE_APP_MENU_STYLE_CLASS);
+    actor.add_style_class_name(MENU_STYLE_CLASS);
+};
+
+/**
+ * @param {PopupSeparatorMenuItem} source
+ * @returns {PopupSeparatorMenuItem}
+ */
+export const SectionTitle = source => {
+    const { label } = source;
+    if (!label || !label.text) return source;
+    source.set_child_above_sibling(label, null);
+    source.set_orientation(Clutter.Orientation.VERTICAL);
+    source.add_style_class_name(SECTION_TITLE_STYLE_CLASS);
+    label.text = label.text.toUpperCase();
+    return source;
+};
+
+export class MenuTitle {
+
+    /** @type {PopupMenuItem?} */
+    #actor = null;
+
+    /** @param {boolean} value */
+    set isActive(value) {
+        if (!this.#actor) return;
+        if (value) this.#actor.remove_style_pseudo_class(PseudoClass.Insensitive);
+        else this.#actor.add_style_pseudo_class(PseudoClass.Insensitive);
+    }
+
+    /**
+     * @param {string} title
+     * @param {PopupMenu} parent
+     */
+    constructor(title, parent) {
+        /** @type {*} */
+        const props = [title, MenuTitleProps];
+        this.#actor = new PopupMenuItem(...props);
+        this.#actor.connect(Event.Destroy, () => this.#destroy());
+        parent.addMenuItem(this.#actor, 0);
+    }
+
+    #destroy() {
+        this.#actor = null;
+    }
+
+}
 
 export class SliderMenuItem {
 
@@ -91,7 +170,7 @@ export class SliderMenuItem {
         this.#slider = new Slider(defaultValue);
         this.#value = new St.Label(SliderValueProps);
         this.#icon = new Icon(icon);
-        this.#icon.setProps(SliderIconProps);
+        this.#icon.setProps(MenuItemIconProps);
         const iconButton = new St.Button();
         iconButton.set_child(this.#icon.actor);
         this.#actor.add_child(iconButton);
@@ -111,6 +190,47 @@ export class SliderMenuItem {
         this.#slider = null;
         this.#icon = null;
         this.#value = null;
+    }
+
+}
+
+export class MenuItemButton {
+
+    /** @type {St.Button?} */
+    #actor = null;
+
+    /** @type {St.Button} */
+    get actor() {
+        if (!this.#actor) throw new Error(`${this.constructor.name} is invalid.`);
+        return this.#actor;
+    }
+
+    /**
+     * @param {string} icon
+     * @param {string?} [label]
+     */
+    constructor(icon, label = null) {
+        const icon_name = icon;
+        const accessible_name = label;
+        this.#actor = new St.Button({ ...MenuItemButtonProps, icon_name, accessible_name });
+        this.#actor.connect(Event.Destroy, () => this.#destroy());
+    }
+
+    /**
+     * @param {PopupMenuItem} parent
+     */
+    setParent(parent) {
+        if (!this.#actor || this.#actor.get_parent()) return;
+        parent.label?.set_x_expand(true);
+        parent.add_style_class_name(MENU_ITEM_BUTTON_PARENT_STYLE_CLASS);
+        parent.add_child(this.#actor);
+        parent.connect(Event.Hover, () => parent.hover ?
+            this.#actor?.set({ ...AnimationType.OpacityMax, width: -1 }) :
+            this.#actor?.set(MenuItemButtonProps));
+    }
+
+    #destroy() {
+        this.#actor = null;
     }
 
 }
