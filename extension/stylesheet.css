@@ -88,9 +88,13 @@
 }
 .rocketbar__popup-menu
 .popup-separator-menu-item {
-    font-size: 0.9em;
+    font-size: 0.8em;
     padding-top: 6px;
     padding-bottom: 5px;
+}
+.rocketbar__popup-menu
+.rocketbar__popup-menu_section_title StLabel {
+    padding-top: 5px;
 }
 .rocketbar__popup-menu
 .popup-menu-item {
@@ -101,13 +105,19 @@
     margin-bottom: 0;
 }
 .rocketbar__popup-menu
-.popup-sub-menu
-.popup-menu-item:insensitive {
-    color: rgba(255, 255, 255, 0.5);
-}
-.rocketbar__popup-menu
 .popup-menu-item>.icon-button {
     padding: 2px;
+}
+.rocketbar__popup-menu
+.rocketbar__popup-menu_title {
+    font-weight: bold;
+    padding-bottom: 5px;
+    margin: 0;
+}
+.rocketbar__popup-menu
+.rocketbar__popup-menu_menu-item-button_parent {
+    padding-top: 7px;
+    padding-bottom: 7px;
 }
 
 /* date menu */
