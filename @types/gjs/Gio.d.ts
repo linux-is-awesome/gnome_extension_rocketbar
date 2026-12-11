@@ -1,6 +1,7 @@
 declare module 'gi://Gio' {
 
     import type GObject from 'gi://GObject';
+    import type GLib from 'gi://GLib';
 
     /**
      * An enumeration for well-known message buses.
