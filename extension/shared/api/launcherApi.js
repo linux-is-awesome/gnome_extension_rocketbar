@@ -46,7 +46,7 @@ class LauncherApi {
 
     constructor() {
         this.#dbusId = Gio.DBus.session.own_name(
-            API_NAME, Gio.BusNameOwnerFlags.REPLACE, null, () => this.destroy());
+            API_NAME, Gio.BusNameOwnerFlags.NONE, null, null);
         this.#signalId = Gio.DBus.session.signal_subscribe(
             null, API_INTERFACE, null, null, null, Gio.DBusSignalFlags.NONE,
             (_, __, ___, ____, _____, payload) => this.#handlePayload(payload));
