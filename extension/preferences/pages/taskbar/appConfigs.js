@@ -51,6 +51,7 @@ export default class extends AppSettingsPage {
             search.connect(Event.Changed, () => this.#search(search.get_text()));
             searchContainer.set_visible(true);
             this.#updateAppGroups();
+            this.watchAppConfig(() => this.#enqueueUpdateAppGroups());
         } catch (e) {
             Context.logError('failed to load apps', e);
             this.#showEmptyMessage();
@@ -73,9 +74,8 @@ export default class extends AppSettingsPage {
         appRow.set_title(app.get_display_name());
         this.setAppIcon(appRowIcon, app);
         defaultGroup.remove(appRow);
-        appRow.connect(Event.Activated, () => (
-        this.getAppConfig(appId, () => this.#enqueueUpdateAppGroups()),
-        Context.navigateToPage(PreferencesPage.TaskbarAppConfig, { appId })));
+        appRow.connect(Event.Activated, () =>
+        Context.navigateToPage(PreferencesPage.TaskbarAppConfig, { appId }));
         return appRow;
     }
 
