@@ -5,6 +5,7 @@ export const Event = {
     ActiveChanged: 'notify::active',
     Activated: 'activated',
     AppStateChanged: 'app-state-changed',
+    ButtonClicked: 'button-clicked',
     ButtonPress: 'button-press-event',
     ButtonRelease: 'button-release-event',
     Captured: 'captured_event',

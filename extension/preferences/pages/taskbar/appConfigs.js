@@ -10,6 +10,7 @@ import { Event, Delay, PreferencesPage } from '../../../shared/enums/general.js'
 
 /** @enum {string} */
 const Widget = {
+    ObsoleteOverridesBanner: 'obsolete-overrides-banner',
     Search: 'search',
     SearchContainer: 'search-container',
     PageStack: 'page-stack',
@@ -29,6 +30,9 @@ export default class extends AppSettingsPage {
     /** @type {string} */
     #searchString = '';
 
+    /** @type {string[]} */
+    #obsoleteAppIds = [];
+
     constructor() {
         super(PreferencesPage.TaskbarAppConfigs, () => this.#initialize());
     }
@@ -36,11 +40,14 @@ export default class extends AppSettingsPage {
     #initialize() {
         const defaultPageGroup = this.getGroup(Widget.NotCustomizedAppsGroup);
         defaultPageGroup.remove(this.getWidget(Widget.AppRowTemplate));
+        const banner = this.getBanner(Widget.ObsoleteOverridesBanner);
+        banner.connect(Event.ButtonClicked, () => this.#removeObsoleteOverrides());
         Context.jobs.new(this, Delay.Background).destroy(() => this.#loadApps());
     }
 
     #loadApps() {
         try {
+            this.#updateObsoleteOverridesBanner();
             const apps = [...this.appsById.values()]
                 .filter(app => !!app.get_display_name())
                 .sort((a, b) => a.get_display_name().localeCompare(b.get_display_name()));
@@ -117,6 +124,19 @@ export default class extends AppSettingsPage {
         customizedAppsGroup.set_visible(groupResults.get(customizedAppsGroup) ?? false);
         if (!groupResults.size) this.#showEmptyMessage();
         else this.#showApps();
+    }
+
+    #removeObsoleteOverrides() {
+        if (!this.#obsoleteAppIds.length) return;
+        this.resetOverride(...this.#obsoleteAppIds);
+        this.#updateObsoleteOverridesBanner();
+    }
+
+    #updateObsoleteOverridesBanner() {
+        const banner = this.getBanner(Widget.ObsoleteOverridesBanner);
+        const appIds = [...this.appsById.keys()];
+        this.#obsoleteAppIds = this.getObsoleteOverrideAppIds(appIds);
+        banner.set_revealed(!!this.#obsoleteAppIds.length);
     }
 
     #resetAppGroups() {

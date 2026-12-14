@@ -21,6 +21,13 @@
                     <object class="GtkBox">
                         <property name="orientation">vertical</property>
                         <child>
+                            <object class="AdwBanner" id="obsolete-overrides-banner">
+                                <property name="revealed">false</property>
+                                <property name="title" translatable="yes">Customizations found for apps that are no longer installed</property>
+                                <property name="button-label" translatable="yes">Clean Up</property>
+                            </object>
+                        </child>
+                        <child>
                             <object class="GtkBox" id="search-container">
                                 <property name="visible">false</property>
                                 <property name="orientation">vertical</property>
