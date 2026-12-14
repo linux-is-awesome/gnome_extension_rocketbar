@@ -11,6 +11,9 @@ const DEFAULT_APP_ICON_NAME = 'application-x-executable';
 
 export default class AppSettingsPage extends SettingsPageBase {
 
+    /** @type {Map<AppSettingsPage, () => void>} */
+    static configWatchers = new Map();
+
     /** @type {Map<string, Gio.AppInfo>?} */
     static #appsById = null;
 
@@ -39,6 +42,14 @@ export default class AppSettingsPage extends SettingsPageBase {
     }
 
     /**
+     * @param {() => void} callback
+     */
+    watchAppConfig(callback) {
+        if (typeof callback !== 'function') return;
+        AppSettingsPage.configWatchers.set(this, callback);
+    }
+
+    /**
      * @param {string?} appId
      * @param {((settingsKey?: string?) => void)?} [callback]
      * @returns {Config?}
@@ -51,6 +62,10 @@ export default class AppSettingsPage extends SettingsPageBase {
                        this.#configProvider.get(appId, this, callback) :
                        this.#configProvider.get(appId);
         if (isAppIdChanged) this.#configProvider.destroy(oldAppId, this);
+        for (const [watcher, watcherCallback] of AppSettingsPage.configWatchers) {
+            if (watcher === this || watcher.#appId === appId) continue;
+            watcher.getAppConfig(appId, watcherCallback);
+        }
         return result;
     }
 
