@@ -174,14 +174,32 @@ export class AppConfig extends SharedConfig {
     }
 
     /**
-     * @param {string?} appId
+     * @param {string[]} appIds
      */
-    resetOverride(appId) {
-        if (!appId || !this.has(appId)) return;
-        if (!this.#configOverride[appId]) return;
-        delete this.#configOverride[appId];
+    resetOverride(...appIds) {
+        if (!appIds?.length) return;
+        const changedAppIds = [];
+        for (const appId of appIds) {
+            if (!appId || !this.#configOverride[appId]) continue;
+            delete this.#configOverride[appId];
+            changedAppIds.push(appId);
+        }
+        if (!changedAppIds.length) return;
         this.#saveOverride();
-        this.#setAppConfig([appId, this.getDetails(appId)]);
+        for (const appId of changedAppIds) {
+            if (!this.has(appId)) continue;
+            this.#setAppConfig([appId, this.getDetails(appId)]);
+        }
+    }
+
+    /**
+     * @param {string[]} managedAppIds
+     * @returns {string[]}
+     */
+    getObsoleteOverrideAppIds(managedAppIds) {
+        const overrideAppIds = Object.keys(this.#configOverride);
+        if (!managedAppIds?.length) return overrideAppIds;
+        return [...new Set(overrideAppIds).difference(new Set(managedAppIds))];
     }
 
     #reloadOverride() {

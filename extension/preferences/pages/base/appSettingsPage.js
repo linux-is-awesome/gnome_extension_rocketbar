@@ -88,10 +88,18 @@ export default class AppSettingsPage extends SettingsPageBase {
     }
 
     /**
-     * @param {string} appId
+     * @param {string[]} appIds
      */
-    resetOverride(appId) {
-        this.#configProvider.resetOverride(appId);
+    resetOverride(...appIds) {
+        this.#configProvider.resetOverride(...appIds);
+    }
+
+    /**
+     * @param {string[]} managedAppIds
+     * @returns {string[]}
+     */
+    getObsoleteOverrideAppIds(managedAppIds) {
+        return this.#configProvider.getObsoleteOverrideAppIds(managedAppIds);
     }
 
     /**
