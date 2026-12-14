@@ -9,11 +9,23 @@ import Context from '../core/context.js';
 import { MetadataField, Event } from '../enums/general.js';
 
 const API_ENDPOINT_REGEXP = /[^A-Za-z0-9_]/g;
-const API_BASE_PATH = 'org.gnome.Shell.Extensions';
-const API_INTERFACE = `${API_BASE_PATH}.Rocketbar.NavigationApi`;
+const API_BASE_NAME = 'org.gnome.Shell.Extensions';
+const API_INTERFACE = `${API_BASE_NAME}.Rocketbar.NavigationApi`;
 const API_SIGNAL_NAVIGATE = 'Navigate';
 const API_PARAMS_SIGNATURE = '(sa{sv}b)';
-const API_CLIENT_WAIT_TIMEOUT = 5000;
+const API_NAVIGATION_CANCEL_DELAY = 5000;
+const API_NAVIGATION_RETRY_DELAY = API_NAVIGATION_CANCEL_DELAY / 2;
+
+const SYSTEM_API_BASE_NAME = 'org.freedesktop.DBus';
+const SYSTEM_API_METHOD_GET_PID = 'GetConnectionUnixProcessID';
+const SYSTEM_API_METHOD_GET_PID_PARAMS_SIGNATURE = '(s)';
+const SYSTEM_API_METHOD_GET_PID_RESULT_TYPE = '(u)';
+
+/**
+ * @param {string} name
+ * @returns {string}
+ */
+const ApiPath = name => `/${name.replaceAll('.', '/')}`;
 
 /**
  * @param {string} uuid
@@ -21,8 +33,8 @@ const API_CLIENT_WAIT_TIMEOUT = 5000;
  */
 const Api = uuid => {
     const endpoint = uuid.replace(API_ENDPOINT_REGEXP, '_');
-    const name = `${API_BASE_PATH}.${endpoint}`;
-    const path = `/${API_BASE_PATH.replaceAll('.', '/')}/${endpoint}`;
+    const name = `${API_BASE_NAME}.${endpoint}`;
+    const path = `${ApiPath(API_BASE_NAME)}/${endpoint}`;
     return { name, path };
 };
 
@@ -151,21 +163,26 @@ export class NavigationApiClient {
      * @param {string} page
      * @param {{[field: string]: *}} [params]
      */
-    navigate(page, params = {}) {
-        this.#cancel();
+    async navigate(page, params = {}) {
         if (!page || !this.#uuid ||
             typeof page !== 'string' ||
             typeof this.#startServiceCallback !== 'function') return;
         try {
             const { name } = Api(this.#uuid);
-            this.#payload = { page, params };
+            this.#payload = { page, params, animate: this.#payload?.animate };
+            const isApiConnected = !!await this.#getApiOwnerPid(name);
+            if (isApiConnected) return this.#emit();
+            if (typeof this.#watcherId === 'number') return;
+            Context.jobs.new(this, API_NAVIGATION_CANCEL_DELAY).destroy(() => this.#cancel());
             this.#watcherId = Gio.bus_watch_name(
                 Gio.BusType.SESSION, name, Gio.BusNameWatcherFlags.NONE,
                 () => this.#emit(), null);
-            Context.jobs.new(this, API_CLIENT_WAIT_TIMEOUT).destroy(() => this.#cancel());
-            this.#connect(isServiceReady => {
-                if (isServiceReady || !this.#payload || !this.#startServiceCallback) return;
+            await this.#connect(isServiceReady => {
+                if (isServiceReady || !this.#payload ||
+                    !this.#startServiceCallback || typeof this.#watcherId !== 'number') return;
                 this.#payload.animate = false;
+                Context.jobs.new(this, API_NAVIGATION_RETRY_DELAY).destroy(() =>
+                this.#startServiceCallback?.());
                 this.#startServiceCallback();
             });
         } catch (e) {
@@ -177,16 +194,46 @@ export class NavigationApiClient {
     /**
      * @param {(isServiceReady: boolean) => void} callback
      */
-    #connect(callback) {
+    async #connect(callback) {
         if (typeof global === 'undefined') return callback(false);
+        const pid = await this.#getApiOwnerPid(API_BASE_NAME);
+        if (!pid) return callback(false);
         const window = global.get_window_actors().find(
-            actor => actor.get_meta_window()?.get_wm_class() === API_BASE_PATH)?.get_meta_window();
+            actor => actor.get_meta_window()?.get_pid() === pid)?.get_meta_window();
         if (!window) return callback(false);
         const extensionName = Context.metadata?.[MetadataField.Name];
         if (window.get_title() === extensionName) return callback(true);
         Context.signals.add(this, [window,
             Event.Unmanaged, () => (Context.signals.removeAll(this), callback(false))]);
         window.delete(global.get_current_time());
+    }
+
+    /**
+     * @param {string} name
+     * @returns {Promise<number>}
+     */
+    #getApiOwnerPid(name) {
+        return new Promise(resolve => Gio.DBus.session.call(
+            SYSTEM_API_BASE_NAME, ApiPath(SYSTEM_API_BASE_NAME),
+            SYSTEM_API_BASE_NAME, SYSTEM_API_METHOD_GET_PID,
+            new GLib.Variant(SYSTEM_API_METHOD_GET_PID_PARAMS_SIGNATURE, [name]),
+            GLib.VariantType.new(SYSTEM_API_METHOD_GET_PID_RESULT_TYPE),
+            Gio.DBusCallFlags.NONE, -1, null,
+            (connection, result) => resolve(
+                this.#handleDbusResponse(connection, result)?.[0] ?? 0)));
+    }
+
+    /**
+     * @param {Gio.DBusConnection} connection
+     * @param {Gio.AsyncResult} result
+     * @returns {*[]?}
+     */
+    #handleDbusResponse(connection, result) {
+        try {
+            return connection.call_finish(result).deepUnpack();
+        } catch {
+            return null;
+        }
     }
 
     #emit() {
