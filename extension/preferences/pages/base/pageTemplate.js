@@ -55,6 +55,16 @@ export default class PageTemplate {
 
     /**
      * @param {string} id
+     * @returns {Adw.Banner}
+     */
+    getBanner(id) {
+        const result = this.#template.get_object(id);
+        if (result instanceof Adw.Banner) return result;
+        throw new Error(`${id} is not an instane of Adw.Banner.`);
+    }
+
+    /**
+     * @param {string} id
      * @returns {Adw.ButtonRow}
      */
     getButtonRow(id) {
