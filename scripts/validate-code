@@ -4,8 +4,11 @@ cd ../
 
 echo '# TSCHECK'
 echo ''
-tsc_output=$(npx tsc --noEmit -p jsconfig.json 2>&1)
-echo "$tsc_output" | grep -E '^(extension/|extension-dev/)' || true
+tsc_err=$(mktemp)
+tsc_output=$(npx tsc --noEmit -p jsconfig.json 2>"$tsc_err")
+grep -v '^tput:' "$tsc_err" >&2
+rm -f "$tsc_err"
+echo "$tsc_output" | grep -E '^(extension/|extension-dev/)'
 echo ''
 echo '# ESLINT'
 echo ''
