@@ -141,12 +141,6 @@ declare module 'resource:///org/gnome/shell/ui/popupMenu.js' {
 
         // open/close duplicated: Shell redeclares them on PopupMenu (not only PopupMenuBase).
 
-        /** Introduced in GNOME 51 */
-        _keyController?: {
-            get_key(): [boolean, number]
-            get_state(): [boolean, boolean, boolean]
-        }
-
         /**
          * GNOME ≤50: `(actor, event)` from `key-press-event`; GNOME 51: no args, use `_keyController`.
          */
