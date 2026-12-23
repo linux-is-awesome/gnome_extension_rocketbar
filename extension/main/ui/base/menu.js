@@ -23,6 +23,7 @@ const MENU_ITEM_BUTTON_PARENT_STYLE_CLASS = 'rocketbar__popup-menu_menu-item-but
 const MENU_ITEM_BUTTON_STYLE_CLASS = 'icon-button flat';
 const MENU_ITEM_ICON_STYLE_CLASS = 'popup-menu-icon';
 const BASE_APP_MENU_STYLE_CLASS = 'app-menu';
+const KEY_CONTROLLER_CLASS_NAME = 'Clutter_KeyController';
 
 /** @type {{[prop: string]: *}} */
 const MenuTitleProps = {
@@ -123,6 +124,13 @@ export class SliderMenuItem {
     /** @type {St.Label?} */
     #value = null;
 
+    /**
+     * Note: Added in GNOME 51.
+     *
+     * @type {Clutter.Action?}
+     */
+    #keyController = null;
+
     /** @type {PopupBaseMenuItem} */
     get actor() {
         if (!this.#actor) throw new Error(`${this.constructor.name} is invalid.`);
@@ -165,6 +173,8 @@ export class SliderMenuItem {
         /** @type {*} */
         const defaultValue = 0;
         this.#slider = new Slider(defaultValue);
+        this.#keyController = this.#slider.get_actions().find(
+            action => action.constructor.name === KEY_CONTROLLER_CLASS_NAME) ?? null;
         this.#value = new St.Label(SliderValueProps);
         this.#icon = new Icon(icon);
         this.#icon.setProps(MenuItemIconProps);
@@ -175,7 +185,9 @@ export class SliderMenuItem {
         this.#actor.add_child(this.#value);
         this.#actor.setOrnament(Ornament.HIDDEN);
         this.#actor.connect(Event.Destroy, () => this.#destroy());
-        this.#actor.connect(Event.KeyPress, (_, event) => this.#slider?.emit(Event.KeyPress, event));
+        this.#actor.connect(Event.KeyPress, (_, event) =>
+            this.#keyController?.vfunc_handle_event(event) ??
+            this.#slider?.emit(Event.KeyPress, event));
         this.value = value ?? null;
         if (typeof callback !== 'function') return;
         this.#slider.connect(Event.ValueChanged, () => callback(this, false));
@@ -187,6 +199,7 @@ export class SliderMenuItem {
         this.#slider = null;
         this.#icon = null;
         this.#value = null;
+        this.#keyController = null;
     }
 
 }
