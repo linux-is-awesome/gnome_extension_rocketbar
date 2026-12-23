@@ -1,7 +1,3 @@
-/**
- * @typedef {import('resource:///org/gnome/shell/ui/windowPreview.js').WindowPreview} WindowPreview
- */
-
 import Clutter from 'gi://Clutter';
 import St from 'gi://St';
 import { WindowPreview } from 'resource:///org/gnome/shell/ui/windowPreview.js';
