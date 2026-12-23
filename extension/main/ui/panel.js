@@ -14,6 +14,7 @@ const STYLE_CLASS = 'rocketbar__panel';
 const DEFAULT_POSITION = Alignment.Top;
 const DEFAULT_SPREAD = Alignment.Center;
 const DEFAULT_HEIGHT = -1;
+const SCROLL_CONTROLLER_CLASS_NAME = 'Clutter_ScrollController';
 
 /**
  * @augments Component<MainPanel>
@@ -370,9 +371,23 @@ export default class Panel extends Component {
         const outputVolumeIndicator = quickSettings?._volumeOutput?._indicator;
         if (outputVolumeIndicator instanceof Clutter.Actor === false) return Clutter.EVENT_PROPAGATE;
         const isCtrlPressed = !!(event.get_state() & Clutter.ModifierType.CONTROL_MASK);
-        if (!isCtrlPressed) outputVolumeIndicator.emit(Event.Scroll, event);
-        outputVolumeIndicator.emit(Event.Scroll, event);
+        const scrollController = outputVolumeIndicator.get_actions().find(
+            action => action.constructor.name === SCROLL_CONTROLLER_CLASS_NAME);
+        const scrollHandler = scrollController ?? outputVolumeIndicator;
+        if (!isCtrlPressed) this.#triggerSoundVolumeChange(event, scrollHandler);
+        this.#triggerSoundVolumeChange(event, scrollHandler);
         return Clutter.EVENT_STOP;
+    }
+
+    /**
+     * Note: `scrollHandler` is a `Clutter.Action` since GNOME 51.
+     *
+     * @param {Clutter.Event} event
+     * @param {Clutter.Action|Clutter.Actor} scrollHandler
+     */
+    #triggerSoundVolumeChange(event, scrollHandler) {
+        if (scrollHandler instanceof Clutter.Action) scrollHandler.vfunc_handle_event(event);
+        else scrollHandler.emit(Event.Scroll, event);
     }
 
 }
