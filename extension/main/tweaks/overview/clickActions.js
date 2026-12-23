@@ -1,7 +1,8 @@
 import Clutter from 'gi://Clutter';
 import St from 'gi://St';
 import { WindowPreview } from 'resource:///org/gnome/shell/ui/windowPreview.js';
-import { WorkspacesDisplay } from 'resource:///org/gnome/shell/ui/workspacesView.js';
+import { WorkspacesDisplay, WorkspacesView, ExtraWorkspaceView } from 'resource:///org/gnome/shell/ui/workspacesView.js';
+import { ControlsManager } from 'resource:///org/gnome/shell/ui/overviewControls.js';
 import { Overview, MainLayout } from '../../core/shell.js';
 import Context from '../../core/context.js';
 import { ActorPressHandler } from '../../ui/base/actorPressHandler.js';
@@ -40,7 +41,7 @@ export default class {
      */
     #getPressResult(event, button, target) {
         this.#pointerPosition = null;
-        if (!Overview.visible) return Clutter.EVENT_PROPAGATE;
+        if (!Overview.visible || !target) return Clutter.EVENT_PROPAGATE;
         if (target instanceof WindowPreview) {
             const isCtrlPressed = !!(event.get_state() & Clutter.ModifierType.CONTROL_MASK);
             if (button === Clutter.BUTTON_MIDDLE ||
@@ -51,7 +52,11 @@ export default class {
             this.#pointerPosition = [x, y];
             return Clutter.EVENT_PROPAGATE;
         } else if (target === MainLayout.overviewGroup ||
-                   target instanceof WorkspacesDisplay) return Clutter.EVENT_STOP;
+                   target instanceof WorkspacesDisplay ||
+                   target instanceof WorkspacesView ||
+                   target instanceof ExtraWorkspaceView ||
+                   target instanceof ControlsManager ||
+                   target === Overview.dash) return Clutter.EVENT_STOP;
         this.#pressHandler?.release();
         return Clutter.EVENT_PROPAGATE;
     }
